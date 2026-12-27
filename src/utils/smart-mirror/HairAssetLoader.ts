@@ -187,8 +187,13 @@ export class HairAssetLoader {
   }
 
   private disposeCachedScene(asset: LoadedHairAsset): void {
+    const featherClones: THREE.Mesh[] = [];
     asset.scene.traverse((node) => {
       if (!(node instanceof THREE.Mesh)) return;
+      if (node.userData.__prontoFeatherPass) {
+        featherClones.push(node);
+        return;
+      }
       if (node.geometry && typeof node.geometry.dispose === 'function') {
         node.geometry.dispose();
       }
@@ -202,6 +207,9 @@ export class HairAssetLoader {
         }
       }
     });
+    for (const clone of featherClones) {
+      clone.parent?.remove(clone);
+    }
   }
 
   public dispose(): void {

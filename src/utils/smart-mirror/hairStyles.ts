@@ -108,7 +108,7 @@ export const HAIR_STYLES_3D: readonly HairStyle3DDefinition[] = [
     assetSpec: {
       ...PRODUCTION_HAIR_ASSET_SPEC,
       notes:
-        'Low Fade (Phase 3.4 scalp-fitted procedural proxy): 3 merged layers (alpha-feathered scalp fade underlay + 175 fluted short top locks + 758 directional/hairline/upper-fade hair cards) fitted along CraniumFace vertex normals with zero cranium, forehead, brow, or ear penetration. Ready for drop-in studio artist hair-card GLB replacement.',
+        'Low Fade (Single-Hairstyle Production Workflow — 6 independent regions): LowFade_Crown, LowFade_FrontHairline, LowFade_LeftSide, LowFade_RightSide, LowFade_Sideburns, and LowFade_Back + LowFade_ScalpFadeUnderlay + LowFade_ContactShadow. Built via strict CraniumFace raycast sampling (zero fallback samples), arched 3-column hair cards, dedicated feathered fade-tuft alpha map, and zero cranium/forehead/brow/ear penetration.',
     },
   },
   {

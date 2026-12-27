@@ -5,6 +5,7 @@ import {
   BOOKING_DAYS,
   computeBookingTotals,
   FULL_PACKAGE_CONSUMABLES,
+  getSlotConflictBooking,
   INITIAL_BOOKINGS,
   INITIAL_INVENTORY,
   INITIAL_LEDGER,
@@ -15,6 +16,8 @@ import {
   BookingDraft,
   BookingRecord,
   BranchId,
+  FaceShape,
+  FaceShapeRatios,
   Language,
   PersistedState,
   ScreenRoute,
@@ -55,6 +58,8 @@ const DEFAULT_PERSISTED_STATE: PersistedState = {
   savedStyles: ['crop'],
   userPhone: null,
   selectedStyleId: 'crop',
+  detectedFaceShape: null,
+  detectedFaceRatios: null,
 };
 
 const DEFAULT_DRAFT: BookingDraft = {
@@ -105,8 +110,9 @@ interface ProntoContextValue {
     rescheduleBookingId?: string;
   }) => void;
   selectStyle: (styleId: StyleId) => void;
+  setDetectedFaceShape: (shape: FaceShape | null, ratios: FaceShapeRatios | null) => void;
   toggleSaveStyle: (styleId: StyleId) => boolean;
-  createOrUpdateBooking: (phone: string) => BookingRecord;
+  createOrUpdateBooking: (phone: string) => BookingRecord | null;
   completeBooking: (bookingId: string) => void;
   cancelBooking: (bookingId: string) => void;
   toggleBookingReminder: (bookingId: string) => void;
@@ -175,6 +181,17 @@ export const ProntoProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     setDraft((prev) => ({ ...prev, attachedStyleId: styleId }));
   }, []);
 
+  const setDetectedFaceShape = useCallback(
+    (shape: FaceShape | null, ratios: FaceShapeRatios | null) => {
+      setState((prev) => ({
+        ...prev,
+        detectedFaceShape: shape,
+        detectedFaceRatios: ratios,
+      }));
+    },
+    []
+  );
+
   const toggleSaveStyle = useCallback((styleId: StyleId) => {
     let isNowSaved = false;
     setState((prev) => {
@@ -239,9 +256,22 @@ export const ProntoProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   );
 
   const createOrUpdateBooking = useCallback(
-    (phone: string): BookingRecord => {
+    (phone: string): BookingRecord | null => {
       const totals = computeBookingTotals(draft.serviceIds, draft.isFullPackage);
       const day = BOOKING_DAYS[draft.dayIndex] ?? BOOKING_DAYS[0];
+
+      // Strict double-booking guard across active appointments for the same barber & day
+      const conflict = getSlotConflictBooking(state.bookings, {
+        barberId: draft.barberId,
+        dayTagEn: day.tag.en,
+        timeSlot: draft.timeSlot,
+        durationMin: totals.totalDurationMin,
+        excludeBookingId: draft.rescheduleBookingId,
+      });
+      if (conflict) {
+        return null;
+      }
+
       const hasMirrorService =
         draft.isFullPackage || draft.serviceIds.includes('haircut') || draft.serviceIds.includes('beard');
 
@@ -279,7 +309,7 @@ export const ProntoProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       setDraft((prev) => ({ ...prev, rescheduleBookingId: null }));
       return record;
     },
-    [draft, lang, state.userPhone]
+    [draft, lang, state.bookings, state.userPhone]
   );
 
   const completeBooking = useCallback((bookingId: string) => {
@@ -474,6 +504,7 @@ export const ProntoProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       updateDraft,
       startBooking,
       selectStyle,
+      setDetectedFaceShape,
       toggleSaveStyle,
       createOrUpdateBooking,
       completeBooking,
@@ -498,6 +529,7 @@ export const ProntoProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       updateDraft,
       startBooking,
       selectStyle,
+      setDetectedFaceShape,
       toggleSaveStyle,
       createOrUpdateBooking,
       completeBooking,

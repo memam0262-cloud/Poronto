@@ -54,30 +54,174 @@ export interface HairFitCalibrationProfile {
   scalpFit?: ScalpFitParameters;
 }
 
+export type LowFadeRegionId =
+  | 'left-side'
+  | 'right-side'
+  | 'front-hairline'
+  | 'crown'
+  | 'back'
+  | 'sideburns';
+
+export interface LowFadeRegionConfig {
+  id: LowFadeRegionId;
+  /** Exact mesh name inside public/models/hair/low_fade_proxy_v1.glb */
+  meshName: string;
+  /** Relative strand / card density multiplier */
+  density: number;
+  /** Base strand length range [min, max] in normalized head-width units */
+  lengthRange: [number, number];
+  /** Base strand ribbon width range [min, max] in normalized head-width units */
+  widthRange: [number, number];
+  /** Controlled radial lift above scalp surface [rootLift, tipLift] */
+  liftRange: [number, number];
+  /** Dominant flow direction bias [azimuthSweep, forwardTilt, gravityDown] */
+  directionBias: [number, number, number];
+  /** Independent per-region PBR material parameters */
+  material: {
+    roughness: number;
+    sheen: number;
+    specularIntensity: number;
+    envMapIntensity: number;
+    opacity: number;
+    featherOpacity: number;
+  };
+}
+
+/**
+ * Six independently adjustable regions for the Low Fade hairstyle
+ * (`public/models/hair/low_fade_proxy_v1.glb`).
+ * Each region controls its own geometry density, strand length, width, lift,
+ * directional flow, and runtime PBR shading response.
+ */
+export const LOW_FADE_REGIONS: Readonly<Record<LowFadeRegionId, LowFadeRegionConfig>> = {
+  crown: {
+    id: 'crown',
+    meshName: 'LowFade_Crown',
+    density: 1.0,
+    lengthRange: [0.072, 0.118],
+    widthRange: [0.022, 0.036],
+    liftRange: [0.0025, 0.044],
+    directionBias: [0.18, 0.85, -0.10],
+    material: {
+      roughness: 0.74,
+      sheen: 0.24,
+      specularIntensity: 0.20,
+      envMapIntensity: 0.34,
+      opacity: 1.0,
+      featherOpacity: 0.86,
+    },
+  },
+  'front-hairline': {
+    id: 'front-hairline',
+    meshName: 'LowFade_FrontHairline',
+    density: 1.0,
+    lengthRange: [0.044, 0.078],
+    widthRange: [0.014, 0.024],
+    liftRange: [0.0020, 0.024],
+    directionBias: [0.14, 0.72, -0.35],
+    material: {
+      roughness: 0.76,
+      sheen: 0.22,
+      specularIntensity: 0.18,
+      envMapIntensity: 0.32,
+      opacity: 1.0,
+      featherOpacity: 0.82,
+    },
+  },
+  'left-side': {
+    id: 'left-side',
+    meshName: 'LowFade_LeftSide',
+    density: 1.0,
+    lengthRange: [0.024, 0.068],
+    widthRange: [0.014, 0.024],
+    liftRange: [0.0020, 0.018],
+    directionBias: [-0.26, -0.12, -0.92],
+    material: {
+      roughness: 0.82,
+      sheen: 0.16,
+      specularIntensity: 0.14,
+      envMapIntensity: 0.26,
+      opacity: 1.0,
+      featherOpacity: 0.78,
+    },
+  },
+  'right-side': {
+    id: 'right-side',
+    meshName: 'LowFade_RightSide',
+    density: 1.0,
+    lengthRange: [0.024, 0.068],
+    widthRange: [0.014, 0.024],
+    liftRange: [0.0020, 0.018],
+    directionBias: [0.26, -0.12, -0.92],
+    material: {
+      roughness: 0.82,
+      sheen: 0.16,
+      specularIntensity: 0.14,
+      envMapIntensity: 0.26,
+      opacity: 1.0,
+      featherOpacity: 0.78,
+    },
+  },
+  back: {
+    id: 'back',
+    meshName: 'LowFade_Back',
+    density: 1.0,
+    lengthRange: [0.028, 0.074],
+    widthRange: [0.016, 0.026],
+    liftRange: [0.0022, 0.022],
+    directionBias: [0.0, -0.25, -0.94],
+    material: {
+      roughness: 0.80,
+      sheen: 0.18,
+      specularIntensity: 0.15,
+      envMapIntensity: 0.28,
+      opacity: 1.0,
+      featherOpacity: 0.80,
+    },
+  },
+  sideburns: {
+    id: 'sideburns',
+    meshName: 'LowFade_Sideburns',
+    density: 1.0,
+    lengthRange: [0.022, 0.044],
+    widthRange: [0.011, 0.018],
+    liftRange: [0.0020, 0.008],
+    directionBias: [0.08, 0.10, -0.98],
+    material: {
+      roughness: 0.86,
+      sheen: 0.12,
+      specularIntensity: 0.12,
+      envMapIntensity: 0.22,
+      opacity: 1.0,
+      featherOpacity: 0.74,
+    },
+  },
+};
+
 /**
  * Authoritative scalp-surface fitting, temple transition, and root-normal parameters
  * for the Low Fade 3D asset (`public/models/hair/low_fade_proxy_v1.glb`) calibrated
  * directly to `public/models/head_proxy_v1.glb`.
  */
 export const LOW_FADE_SCALP_FIT_PARAMS: Readonly<ScalpFitParameters> = {
-  rootNormalOffset: 0.0022,
-  edgeSafetyClearance: 0.0018,
-  rootNormalBlend: 0.92,
-  tipNormalBlend: 0.42,
-  frontHairlinePhi: 0.90,
-  widowsPeakAmp: 0.010,
-  templeRecessRad: 0.068,
-  templePointPhi: 0.98,
-  templeTransitionAzimuthRad: [0.66, 1.16],
-  sideburnPhi: 1.48,
-  earArchPhi: 1.29,
-  behindEarPhi: 1.78,
-  napePhi: 1.92,
-  fadeStartRatio: 0.46,
-  frontFadeStartRatio: 0.88,
+  rootNormalOffset: 0.0024,
+  edgeSafetyClearance: 0.0022,
+  rootNormalBlend: 0.94,
+  tipNormalBlend: 0.62,
+  frontHairlinePhi: 0.945,
+  widowsPeakAmp: 0.012,
+  templeRecessRad: 0.046,
+  templePointPhi: 1.05,
+  templeTransitionAzimuthRad: [0.56, 1.04],
+  sideburnPhi: 1.44,
+  earArchPhi: 1.39,
+  behindEarPhi: 1.80,
+  napePhi: 1.94,
+  fadeStartRatio: 0.66,
+  frontFadeStartRatio: 0.90,
   frontUnderlayInsetRad: 0.012,
-  upperSideBandPhiRatio: [0.36, 0.63],
-  hairlineMinY: 0.348,
+  upperSideBandPhiRatio: [0.40, 0.84],
+  hairlineMinY: 0.340,
 };
 
 export const LOW_FADE_CALIBRATION_PROFILE: HairFitCalibrationProfile = {
@@ -85,7 +229,7 @@ export const LOW_FADE_CALIBRATION_PROFILE: HairFitCalibrationProfile = {
   rotationDeg: [0, 0, 0],
   scale: [1.0, 1.0, 1.0],
   scalpCrownTarget: [0, 0.672, -0.06],
-  foreheadAnchor: [0, 0.35, 0.43],
+  foreheadAnchor: [0, 0.37, 0.42],
   scalpFit: LOW_FADE_SCALP_FIT_PARAMS,
 };
 

@@ -6,10 +6,12 @@ import {
   BOOKING_DAYS,
   BRANCHES,
   computeBookingTotals,
+  countAvailableSlotsForBarber,
   formatCurrency,
   FULL_PACKAGE_DURATION,
   FULL_PACKAGE_PRICE,
   FULL_PACKAGE_SAVINGS,
+  getSlotConflictBooking,
   getSlotsForDuration,
   HAIRSTYLES,
   SERVICES,
@@ -32,6 +34,7 @@ export const BookingScreen: React.FC = () => {
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [phone, setPhone] = useState(state.userPhone ?? '');
   const [serviceError, setServiceError] = useState(false);
+  const [slotConflictError, setSlotConflictError] = useState(false);
   const [phoneError, setPhoneError] = useState(false);
   const [confirmed, setConfirmed] = useState(false);
   const [mirrorAttached, setMirrorAttached] = useState(Boolean(draft.attachedStyleId));
@@ -46,11 +49,41 @@ export const BookingScreen: React.FC = () => {
     [totals.totalDurationMin]
   );
 
+  const selectedDay = BOOKING_DAYS[draft.dayIndex] ?? BOOKING_DAYS[0];
+
+  const slotAvailability = useMemo(() => {
+    return slots.map((slot) => {
+      const conflict = getSlotConflictBooking(state.bookings, {
+        barberId: draft.barberId,
+        dayTagEn: selectedDay.tag.en,
+        timeSlot: slot,
+        durationMin: totals.totalDurationMin,
+        excludeBookingId: draft.rescheduleBookingId,
+      });
+      return { slot, isBooked: Boolean(conflict), conflict };
+    });
+  }, [
+    slots,
+    state.bookings,
+    draft.barberId,
+    selectedDay.tag.en,
+    totals.totalDurationMin,
+    draft.rescheduleBookingId,
+  ]);
+
+  const availableSlots = useMemo(
+    () => slotAvailability.filter((entry) => !entry.isBooked).map((entry) => entry.slot),
+    [slotAvailability]
+  );
+
+  const isSelectedSlotAvailable = availableSlots.includes(draft.timeSlot);
+
   useEffect(() => {
-    if (!slots.includes(draft.timeSlot)) {
-      updateDraft({ timeSlot: slots[0] });
+    if (!isSelectedSlotAvailable && availableSlots.length > 0) {
+      updateDraft({ timeSlot: availableSlots[0] });
+      setSlotConflictError(false);
     }
-  }, [slots, draft.timeSlot, updateDraft]);
+  }, [isSelectedSlotAvailable, availableSlots, updateDraft]);
 
   const hasHaircutOrBeard =
     draft.isFullPackage ||
@@ -94,18 +127,34 @@ export const BookingScreen: React.FC = () => {
       setServiceError(true);
       return;
     }
+    if (target === 3 && !isSelectedSlotAvailable) {
+      setSlotConflictError(true);
+      return;
+    }
     setServiceError(false);
+    setSlotConflictError(false);
     setStep(target);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleConfirm = () => {
+    if (!isSelectedSlotAvailable) {
+      setSlotConflictError(true);
+      setStep(2);
+      return;
+    }
     if (phone.trim().length < 8) {
       setPhoneError(true);
       return;
     }
     setPhoneError(false);
-    createOrUpdateBooking(phone.trim());
+    const created = createOrUpdateBooking(phone.trim());
+    if (!created) {
+      setSlotConflictError(true);
+      setStep(2);
+      return;
+    }
+    setSlotConflictError(false);
     setConfirmed(true);
     navigate('confirmation');
   };
@@ -382,12 +431,18 @@ export const BookingScreen: React.FC = () => {
               <div className="grid grid-cols-3 gap-2.5">
                 {BARBERS.map((barber) => {
                   const selected = draft.barberId === barber.id;
+                  const openCount = countAvailableSlotsForBarber(state.bookings, {
+                    barberId: barber.id,
+                    dayTagEn: selectedDay.tag.en,
+                    durationMin: Math.max(30, totals.totalDurationMin),
+                    excludeBookingId: draft.rescheduleBookingId,
+                  });
                   return (
                     <button
                       key={barber.id}
                       type="button"
                       onClick={() => updateDraft({ barberId: barber.id })}
-                      className={`rounded-lg p-3 border flex flex-col items-center gap-2 transition-colors cursor-pointer ${
+                      className={`rounded-lg p-3 border flex flex-col items-center gap-1.5 transition-colors cursor-pointer ${
                         selected
                           ? 'bg-light-surface-container-high border-light-primary'
                           : 'bg-light-surface-container border-light-outline-variant hover:border-light-primary'
@@ -401,6 +456,15 @@ export const BookingScreen: React.FC = () => {
                       />
                       <span className="font-label text-label-sm font-medium text-light-on-surface">
                         {barber.firstName[lang]}
+                      </span>
+                      <span className="font-label text-[11px] text-light-on-surface-variant tabular-nums">
+                        {openCount > 0
+                          ? isAr
+                            ? `${openCount} متاح`
+                            : `${openCount} open`
+                          : isAr
+                            ? 'مكتمل'
+                            : 'Full'}
                       </span>
                     </button>
                   );
@@ -460,24 +524,61 @@ export const BookingScreen: React.FC = () => {
               </div>
 
               <div className="grid grid-cols-3 gap-2.5">
-                {slots.map((slot) => {
-                  const active = draft.timeSlot === slot;
+                {slotAvailability.map(({ slot, isBooked }) => {
+                  const active = !isBooked && draft.timeSlot === slot;
                   return (
                     <button
                       key={slot}
                       type="button"
-                      onClick={() => updateDraft({ timeSlot: slot })}
-                      className={`min-h-[48px] rounded-md border font-mono text-mono-md font-medium tabular-nums transition-colors cursor-pointer ${
-                        active
-                          ? 'bg-light-surface-container-high border-light-primary text-light-primary'
-                          : 'bg-light-surface-container border-light-outline-variant text-light-on-surface hover:border-light-primary'
+                      disabled={isBooked}
+                      aria-disabled={isBooked}
+                      onClick={() => {
+                        if (isBooked) return;
+                        setSlotConflictError(false);
+                        updateDraft({ timeSlot: slot });
+                      }}
+                      className={`min-h-[54px] px-2 py-2 rounded-md border flex flex-col items-center justify-center gap-0.5 transition-colors ${
+                        isBooked
+                          ? 'bg-light-surface-dim/70 border-light-outline-variant/60 text-light-outline cursor-not-allowed'
+                          : active
+                            ? 'bg-light-surface-container-high border-light-primary text-light-primary cursor-pointer'
+                            : 'bg-light-surface-container border-light-outline-variant text-light-on-surface hover:border-light-primary cursor-pointer'
                       }`}
                     >
-                      {slot}
+                      <span
+                        className={`font-mono text-mono-md font-medium tabular-nums ${
+                          isBooked ? 'line-through opacity-70' : ''
+                        }`}
+                      >
+                        {slot}
+                      </span>
+                      {isBooked && (
+                        <span className="font-label text-[11px] font-medium text-light-outline">
+                          {isAr ? 'محجوز' : 'Booked'}
+                        </span>
+                      )}
                     </button>
                   );
                 })}
               </div>
+
+              {(slotConflictError || availableSlots.length === 0) && (
+                <div
+                  role="alert"
+                  className="rounded-md bg-light-error-container text-light-on-error-container px-4 py-3 flex items-center gap-2"
+                >
+                  <AlertCircle className="w-5 h-5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                  <span className="font-body text-body-md">
+                    {availableSlots.length === 0
+                      ? isAr
+                        ? 'جميع مواعيد هذا الحلاق مكتملة في هذا اليوم. اختر يوماً آخر أو حلاقاً آخر.'
+                        : 'All slots for this barber are booked on this day. Choose another day or barber.'
+                      : isAr
+                        ? 'هذا الموعد محجوز مسبقاً لهذا الحلاق. يرجى اختيار وقت متاح آخر.'
+                        : 'This slot is already booked for this barber. Please select another available time.'}
+                  </span>
+                </div>
+              )}
             </div>
 
             <button

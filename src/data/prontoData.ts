@@ -532,3 +532,86 @@ export function computeBookingTotals(
     count: chosen.length,
   };
 }
+
+/**
+ * Parses a 12-hour slot label like "5:15 PM" into minutes since midnight.
+ */
+export function parseTimeSlotToMinutes(slot: string): number {
+  const match = slot.trim().match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
+  if (!match) return -1;
+  let hour = parseInt(match[1], 10);
+  const minute = parseInt(match[2], 10);
+  const period = match[3].toUpperCase();
+  if (period === 'PM' && hour !== 12) hour += 12;
+  if (period === 'AM' && hour === 12) hour = 0;
+  return hour * 60 + minute;
+}
+
+/**
+ * Returns true if two appointment intervals [startA, startA+durA) and [startB, startB+durB) overlap.
+ */
+export function doTimeRangesOverlap(
+  startA: number,
+  durA: number,
+  startB: number,
+  durB: number
+): boolean {
+  if (startA < 0 || startB < 0) return false;
+  return startA < startB + Math.max(15, durB) && startB < startA + Math.max(15, durA);
+}
+
+/**
+ * Finds an active (non-cancelled) booking that conflicts with a candidate barber appointment slot.
+ * Blocks double-booking the same barber on the same day across overlapping service durations.
+ */
+export function getSlotConflictBooking(
+  bookings: BookingRecord[],
+  params: {
+    barberId: BarberId;
+    dayTagEn: string;
+    timeSlot: string;
+    durationMin: number;
+    excludeBookingId?: string | null;
+  }
+): BookingRecord | null {
+  const candidateStart = parseTimeSlotToMinutes(params.timeSlot);
+  if (candidateStart < 0) return null;
+
+  for (const booking of bookings) {
+    if (booking.status === 'cancelled') continue;
+    if (params.excludeBookingId && booking.id === params.excludeBookingId) continue;
+    if (booking.barberId !== params.barberId) continue;
+    if (booking.dayLabel.en !== params.dayTagEn) continue;
+
+    const existingStart = parseTimeSlotToMinutes(booking.timeSlot);
+    if (doTimeRangesOverlap(candidateStart, params.durationMin, existingStart, booking.totalDurationMin)) {
+      return booking;
+    }
+  }
+  return null;
+}
+
+/**
+ * Counts how many candidate time slots remain open for a given barber, day, and service duration.
+ */
+export function countAvailableSlotsForBarber(
+  bookings: BookingRecord[],
+  params: {
+    barberId: BarberId;
+    dayTagEn: string;
+    durationMin: number;
+    excludeBookingId?: string | null;
+  }
+): number {
+  const slots = getSlotsForDuration(params.durationMin);
+  return slots.filter(
+    (slot) =>
+      !getSlotConflictBooking(bookings, {
+        barberId: params.barberId,
+        dayTagEn: params.dayTagEn,
+        timeSlot: slot,
+        durationMin: params.durationMin,
+        excludeBookingId: params.excludeBookingId,
+      })
+  ).length;
+}

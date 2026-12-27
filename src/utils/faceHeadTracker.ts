@@ -1,9 +1,47 @@
 import { FaceLandmarker, FilesetResolver, NormalizedLandmark } from '@mediapipe/tasks-vision';
+import type { FaceShape, FaceShapeRatios } from '../types/pronto';
 import { OneEuroAngleFilter, OneEuroFilter } from './oneEuroFilter';
 
 export interface Point2D {
   x: number;
   y: number;
+}
+
+export interface FaceShapeMeasurement {
+  shape: FaceShape;
+  ratios: FaceShapeRatios;
+  frontAligned: boolean;
+}
+
+export function classifyProntoFaceShape(ratios: FaceShapeRatios): FaceShape {
+  const { lengthToCheek, foreheadToJaw, jawToCheek } = ratios;
+  if (lengthToCheek >= 1.46) {
+    return 'long';
+  }
+  if (jawToCheek >= 0.83 && foreheadToJaw <= 1.09 && lengthToCheek < 1.44) {
+    return 'square';
+  }
+  if (lengthToCheek <= 1.27 && jawToCheek < 0.83) {
+    return 'round';
+  }
+  return 'oval';
+}
+
+export function averageFaceShapeRatios(samples: FaceShapeRatios[]): FaceShapeRatios {
+  const count = Math.max(1, samples.length);
+  let lengthToCheek = 0;
+  let foreheadToJaw = 0;
+  let jawToCheek = 0;
+  for (const sample of samples) {
+    lengthToCheek += sample.lengthToCheek;
+    foreheadToJaw += sample.foreheadToJaw;
+    jawToCheek += sample.jawToCheek;
+  }
+  return {
+    lengthToCheek: lengthToCheek / count,
+    foreheadToJaw: foreheadToJaw / count,
+    jawToCheek: jawToCheek / count,
+  };
 }
 
 export interface HeadPose {
@@ -79,6 +117,8 @@ export interface HeadPose {
   sourceWidth?: number;
   /** Underlying video/image pixel height used for landmark projection */
   sourceHeight?: number;
+  /** Aspect-corrected anatomical face-shape measurement computed from MediaPipe landmarks */
+  faceShapeMeasurement?: FaceShapeMeasurement | null;
 }
 
 const LOCAL_WASM_PATH = '/mediapipe/wasm';
@@ -511,6 +551,36 @@ export function computeHeadPoseFromLandmarks(
       ? Float32Array.from(Array.prototype.slice.call(transformationMatrix, 0, 16))
       : null;
 
+  let faceShapeMeasurement: FaceShapeMeasurement | null = null;
+  if (landmarks.length >= 455 && sourceWidth > 0 && sourceHeight > 0) {
+    const pxDist = (a: NormalizedLandmark, b: NormalizedLandmark) =>
+      Math.hypot((a.x - b.x) * sourceWidth, (a.y - b.y) * sourceHeight);
+    const lenPx = pxDist(landmarks[10], landmarks[152]);
+    const cheekPx = pxDist(landmarks[234], landmarks[454]);
+    const foreheadPx =
+      (pxDist(landmarks[103], landmarks[332]) + pxDist(landmarks[54], landmarks[284])) * 0.5;
+    const jawPx =
+      (pxDist(landmarks[172], landmarks[397]) + pxDist(landmarks[58], landmarks[288])) * 0.5;
+
+    if (lenPx > 24 && cheekPx > 24 && jawPx > 16) {
+      const ratios: FaceShapeRatios = {
+        lengthToCheek: lenPx / cheekPx,
+        foreheadToJaw: foreheadPx / jawPx,
+        jawToCheek: jawPx / cheekPx,
+      };
+      const frontAligned =
+        confidence >= 0.72 &&
+        Math.abs(yawRad) <= 0.22 &&
+        Math.abs(pitchRad) <= 0.22 &&
+        Math.abs(rollRad) <= 0.22;
+      faceShapeMeasurement = {
+        shape: classifyProntoFaceShape(ratios),
+        ratios,
+        frontAligned,
+      };
+    }
+  }
+
   return {
     anchorX: foreheadTop.x,
     anchorY: foreheadTop.y,
@@ -538,6 +608,7 @@ export function computeHeadPoseFromLandmarks(
     facialTransformationMatrix: clonedMatrix,
     sourceWidth,
     sourceHeight,
+    faceShapeMeasurement,
   };
 }
 
@@ -695,6 +766,7 @@ export class HeadPoseSmoother {
       facialTransformationMatrix: raw.facialTransformationMatrix ?? null,
       sourceWidth: raw.sourceWidth,
       sourceHeight: raw.sourceHeight,
+      faceShapeMeasurement: raw.faceShapeMeasurement ?? null,
     };
   }
 }

@@ -6,6 +6,7 @@ import {
   DEFAULT_HAIR_STYLE_3D_ID,
   type HairStyle3DId,
 } from '../../utils/smart-mirror/hairStyles';
+import { CameraLightingEstimator } from '../../utils/smart-mirror/cameraLightingEstimator';
 import {
   HairStyleController,
   type HairDebugTelemetry,
@@ -201,6 +202,9 @@ export const SmartMirror3D = forwardRef<SmartMirror3DHandle, SmartMirror3DProps>
       rimLight.position.set(-1.8, 1.5, -1.8);
       foregroundScene.add(hemiLight, keyLight, rimLight);
 
+      // Live room-lighting & color-temperature matcher sampling the existing shared video/portrait
+      const cameraLightingEstimator = new CameraLightingEstimator(180);
+
       // Existing tracked 3D cranial hierarchy
       const facialAnchorGroup = new THREE.Group();
       facialAnchorGroup.name = 'pronto-cranial-head-anchor';
@@ -288,6 +292,26 @@ export const SmartMirror3D = forwardRef<SmartMirror3DHandle, SmartMirror3DProps>
           isMirrored: current.isMirrored,
           verticalAnchor: current.verticalAnchor,
         });
+
+        // 1b. Adapt 3D hair exposure, white balance, key-light direction & rim sheen to live room lighting
+        const estLight = cameraLightingEstimator.update({
+          videoEl: current.videoRef.current,
+          imageEl: current.uploadedImgRef.current,
+          isMirrored: current.isMirrored,
+          nowMs,
+          deltaSec,
+        });
+        if (estLight.hasSample) {
+          renderer.toneMappingExposure = estLight.exposureScale;
+          hemiLight.color.copy(estLight.ambientColor);
+          hemiLight.groundColor.copy(estLight.groundColor);
+          hemiLight.intensity = estLight.hemiIntensity;
+          keyLight.color.copy(estLight.keyColor);
+          keyLight.position.copy(estLight.keyPosition);
+          keyLight.intensity = estLight.keyIntensity;
+          rimLight.color.copy(estLight.ambientColor);
+          rimLight.intensity = estLight.rimIntensity;
+        }
 
         // 2. Update 3D cranial head tracking from MediaPipe facialTransformationMatrix + HeadPose
         const tracking = current.trackingInputRef.current;
@@ -393,6 +417,7 @@ export const SmartMirror3D = forwardRef<SmartMirror3DHandle, SmartMirror3DProps>
           headModelControllerRef.current = null;
         }
 
+        cameraLightingEstimator.dispose();
         cameraBackground.dispose();
         envRenderTarget.dispose();
         foregroundScene.environment = null;

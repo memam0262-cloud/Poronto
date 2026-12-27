@@ -17,8 +17,10 @@ import {
 } from 'lucide-react';
 import { usePronto } from '../../context/ProntoContext';
 import { HAIRSTYLES, MIRROR_AFTER_PREVIEW } from '../../data/prontoData';
-import { StyleId } from '../../types/pronto';
+import { FaceShape, FaceShapeRatios, StyleId } from '../../types/pronto';
 import {
+  averageFaceShapeRatios,
+  classifyProntoFaceShape,
   detectHeadPoseOnImageElement,
   detectHeadPoseOnVideo,
   HeadPose,
@@ -64,8 +66,18 @@ import {
 
 type CameraStatus = 'idle' | 'starting' | 'active' | 'error';
 
+const FACE_SHAPE_LABELS: Record<FaceShape, { en: string; ar: string }> = {
+  oval: { en: 'Oval', ar: 'بيضاوي' },
+  square: { en: 'Square', ar: 'مربع' },
+  round: { en: 'Round', ar: 'دائري' },
+  long: { en: 'Long', ar: 'طويل' },
+};
+
+const REQUIRED_FACE_SHAPE_SAMPLES = 14;
+
 export const SmartMirrorScreen: React.FC = () => {
-  const { lang, navigate, state, selectStyle, toggleSaveStyle, startBooking } = usePronto();
+  const { lang, navigate, state, selectStyle, setDetectedFaceShape, toggleSaveStyle, startBooking } =
+    usePronto();
   const isAr = lang === 'ar';
 
   const [sourceMode, setSourceMode] = useState<'camera' | 'upload'>('camera');
@@ -87,6 +99,7 @@ export const SmartMirrorScreen: React.FC = () => {
   const [hairColorId, setHairColorId] = useState<string>(HAIR_COLORS[0].id);
   const [autoTrackEnabled, setAutoTrackEnabled] = useState<boolean>(true);
   const [faceLocked, setFaceLocked] = useState<boolean>(false);
+  const [faceShapeSampleProgress, setFaceShapeSampleProgress] = useState<number>(0);
   const [overlayTransform, setOverlayTransform] = useState<OverlayTransform>(
     DEFAULT_OVERLAY_TRANSFORM
   );
@@ -102,6 +115,8 @@ export const SmartMirrorScreen: React.FC = () => {
   // Zero-lag mutable refs read inside the 60fps synced mirror canvas & 3D WebGL loops
   const poseSmootherRef = useRef<HeadPoseSmoother>(new HeadPoseSmoother());
   const trackedPoseRef = useRef<HeadPose | null>(null);
+  const faceShapeSamplesRef = useRef<FaceShapeRatios[]>([]);
+  const faceShapeLockedRef = useRef<boolean>(Boolean(state.detectedFaceShape));
   const trackingInputRef = useRef<FaceTrackingInput>({
     pose: null,
     facialTransformationMatrix: null,
@@ -401,6 +416,11 @@ export const SmartMirrorScreen: React.FC = () => {
 
         if (pose) {
           cameraProfileRef.current = sampleCameraProfile(img, pose, false, 'top');
+          if (pose.faceShapeMeasurement) {
+            faceShapeLockedRef.current = true;
+            setFaceShapeSampleProgress(100);
+            setDetectedFaceShape(pose.faceShapeMeasurement.shape, pose.faceShapeMeasurement.ratios);
+          }
         }
         paintUploadedComposite();
       };
@@ -413,7 +433,7 @@ export const SmartMirrorScreen: React.FC = () => {
       cancelled = true;
       window.removeEventListener('resize', runStaticAnalysis);
     };
-  }, [uploadedPhoto, paintUploadedComposite]);
+  }, [uploadedPhoto, paintUploadedComposite, setDetectedFaceShape]);
 
   // Synced single-canvas live camera loop (zero lag between video frame, old-hair removal & new haircut)
   useEffect(() => {
@@ -560,6 +580,21 @@ export const SmartMirrorScreen: React.FC = () => {
               verticalAnchor: 'center',
               timestampMs,
             };
+
+            // Accumulate front-aligned frames for flicker-free anatomical face-shape estimation
+            const measurement = rawPose.faceShapeMeasurement;
+            if (measurement?.frontAligned && !faceShapeLockedRef.current) {
+              faceShapeSamplesRef.current.push(measurement.ratios);
+              const count = faceShapeSamplesRef.current.length;
+              const pct = Math.min(100, Math.round((count / REQUIRED_FACE_SHAPE_SAMPLES) * 100));
+              setFaceShapeSampleProgress(pct);
+              if (count >= REQUIRED_FACE_SHAPE_SAMPLES) {
+                const averaged = averageFaceShapeRatios(faceShapeSamplesRef.current);
+                const estimatedShape = classifyProntoFaceShape(averaged);
+                faceShapeLockedRef.current = true;
+                setDetectedFaceShape(estimatedShape, averaged);
+              }
+            }
             const targetVis = rawPose.confidence;
             overlayVisibilityRef.current = Math.min(
               targetVis,
@@ -1329,6 +1364,117 @@ export const SmartMirrorScreen: React.FC = () => {
               </div>
             </section>
           )}
+
+          {/* Live Face-Shape Detection & Match Readout */}
+          <section className="rounded-xl bg-light-surface-container border border-light-outline-variant p-4 flex flex-col gap-3">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <span className="w-9 h-9 rounded-lg bg-light-secondary-container border border-light-outline-variant/60 flex items-center justify-center text-light-primary-container shrink-0">
+                  <ScanFace className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
+                </span>
+                <div className="min-w-0">
+                  <p className="font-label text-label-sm text-light-on-surface-variant">
+                    {isAr ? 'تحليل شكل الوجه المباشر' : 'Live Face Shape Detection'}
+                  </p>
+                  <p className="font-title text-title-md font-semibold text-light-primary truncate">
+                    {state.detectedFaceShape
+                      ? isAr
+                        ? `وجه ${FACE_SHAPE_LABELS[state.detectedFaceShape].ar}`
+                        : `${FACE_SHAPE_LABELS[state.detectedFaceShape].en} Face`
+                      : isUserPortraitActive
+                        ? isAr
+                          ? 'انظر للأمام مباشرة للقياس...'
+                          : 'Look straight ahead to measure...'
+                        : isAr
+                          ? 'فعّل الكاميرا أو ارفع صورة للتحليل'
+                          : 'Enable camera or upload photo'}
+                  </p>
+                </div>
+              </div>
+
+              {state.detectedFaceShape && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    faceShapeSamplesRef.current = [];
+                    faceShapeLockedRef.current = false;
+                    setFaceShapeSampleProgress(0);
+                    setDetectedFaceShape(null, null);
+                  }}
+                  className="min-h-[34px] px-2.5 rounded-md border border-light-outline-variant text-light-on-surface-variant hover:text-light-primary hover:border-light-primary font-label text-label-sm font-medium inline-flex items-center gap-1 shrink-0 transition-colors cursor-pointer"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
+                  <span>{isAr ? 'إعادة' : 'Rescan'}</span>
+                </button>
+              )}
+            </div>
+
+            {!state.detectedFaceShape && isUserPortraitActive && faceShapeSampleProgress > 0 && (
+              <div className="flex items-center gap-2.5">
+                <div className="flex-1 h-1.5 rounded-full bg-light-surface-container-highest overflow-hidden">
+                  <div
+                    className="h-full bg-light-primary transition-all duration-150"
+                    style={{ width: `${faceShapeSampleProgress}%` }}
+                  />
+                </div>
+                <span className="font-mono text-label-sm text-light-primary tabular-nums">
+                  {faceShapeSampleProgress}%
+                </span>
+              </div>
+            )}
+
+            {state.detectedFaceShape && (
+              <>
+                <div className="rounded-lg bg-light-surface-container-high/70 border border-light-outline-variant/60 px-3 py-2.5 flex items-center justify-between gap-2">
+                  <span className="font-body text-body-sm text-light-on-surface-variant">
+                    {activeStyle.faceMatch[state.detectedFaceShape].tip[lang]}
+                  </span>
+                  <span className="font-mono text-label-sm font-semibold text-light-primary tabular-nums shrink-0">
+                    {activeStyle.faceMatch[state.detectedFaceShape].percent}%
+                  </span>
+                </div>
+
+                {state.detectedFaceRatios && (
+                  <div className="grid grid-cols-3 gap-2 text-center">
+                    <div className="rounded-md bg-light-surface px-2 py-1.5 border border-light-outline-variant/60">
+                      <p className="font-label text-[11px] text-light-on-surface-variant">
+                        {isAr ? 'الطول/العرض' : 'Len/Width'}
+                      </p>
+                      <p className="font-mono text-label-sm font-semibold text-light-on-surface tabular-nums">
+                        {state.detectedFaceRatios.lengthToCheek.toFixed(2)}
+                      </p>
+                    </div>
+                    <div className="rounded-md bg-light-surface px-2 py-1.5 border border-light-outline-variant/60">
+                      <p className="font-label text-[11px] text-light-on-surface-variant">
+                        {isAr ? 'الجبهة/الفك' : 'Brow/Jaw'}
+                      </p>
+                      <p className="font-mono text-label-sm font-semibold text-light-on-surface tabular-nums">
+                        {state.detectedFaceRatios.foreheadToJaw.toFixed(2)}
+                      </p>
+                    </div>
+                    <div className="rounded-md bg-light-surface px-2 py-1.5 border border-light-outline-variant/60">
+                      <p className="font-label text-[11px] text-light-on-surface-variant">
+                        {isAr ? 'الفك/الوجنة' : 'Jaw/Cheek'}
+                      </p>
+                      <p className="font-mono text-label-sm font-semibold text-light-on-surface tabular-nums">
+                        {state.detectedFaceRatios.jawToCheek.toFixed(2)}
+                      </p>
+                    </div>
+                  </div>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => navigate('suggestions')}
+                  className="w-full min-h-[40px] px-3 py-2 rounded-md bg-light-surface-container-high border border-light-outline-variant text-light-primary font-label text-label-sm font-semibold hover:border-light-primary transition-colors cursor-pointer"
+                >
+                  {isAr
+                    ? `عرض كل القصات المناسبة للوجه ال${FACE_SHAPE_LABELS[state.detectedFaceShape].ar}`
+                    : `View all styles for ${FACE_SHAPE_LABELS[state.detectedFaceShape].en} faces`}
+                </button>
+              </>
+            )}
+          </section>
 
           {/* Save & Book Actions */}
           <section className="flex flex-col gap-3">

@@ -1,14 +1,14 @@
 import React from 'react';
 import { ProntoProvider, usePronto } from './context/ProntoContext';
+import { HomeScreen } from './components/screens/HomeScreen';
+import { SmartMirrorScreen } from './components/screens/SmartMirrorScreen';
+import { StyleSuggestionsScreen } from './components/screens/StyleSuggestionsScreen';
 import { BookingScreen } from './components/screens/BookingScreen';
 import { ConfirmationScreen } from './components/screens/ConfirmationScreen';
 import { FollowBookingScreen } from './components/screens/FollowBookingScreen';
-import { HomeScreen } from './components/screens/HomeScreen';
+import { ReviewScreen } from './components/screens/ReviewScreen';
 import { LoginScreen } from './components/screens/LoginScreen';
 import { OwnerDashboard } from './components/screens/OwnerDashboard';
-import { ReviewScreen } from './components/screens/ReviewScreen';
-import { SmartMirrorScreen } from './components/screens/SmartMirrorScreen';
-import { StyleSuggestionsScreen } from './components/screens/StyleSuggestionsScreen';
 
 const ProntoRouter: React.FC = () => {
   const { route } = usePronto();

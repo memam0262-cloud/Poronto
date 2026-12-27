@@ -513,6 +513,160 @@ function transferScalpRootNormals(
 }
 
 /**
+ * LAYER 0 (Contact AO): Feather-thin forehead, temple & fringe ambient-occlusion contact
+ * shadow skirt seated strictly outside CraniumFace (+0.0014..+0.0018 normal offset).
+ * Paired with `shadowAlphaTex` in HairMaterialFactory, this casts a soft warm skin shadow
+ * directly onto the live camera user's forehead and temples beneath the hairline & fringe,
+ * eliminating the "floating/pasted over bright skin" look!
+ */
+function buildForeheadContactShadowSkirt(
+  sampler: ExactHeadSurfaceSampler,
+  boundaryCfg: ScalpBoundaryConfig,
+  opts: {
+    maxAbsTheta: number;
+    innerOffsetRad: number;
+    outerDropRad: number;
+    minY: number;
+    useSmoothFront?: boolean;
+  }
+): THREE.BufferGeometry {
+  const rings = 6;
+  const segs = 48;
+  const positions: number[] = [];
+  const uvs: number[] = [];
+  const colors: number[] = [];
+  const indices: number[] = [];
+
+  for (let r = 0; r <= rings; r++) {
+    const v = r / rings; // 0 = tucked under hairline, 1 = dissolved to 0% alpha on forehead skin
+    for (let s = 0; s <= segs; s++) {
+      const u = s / segs;
+      const theta = (u - 0.5) * 2 * opts.maxAbsTheta;
+      const absT = Math.abs(theta);
+
+      const basePhi = opts.useSmoothFront
+        ? boundaryCfg.frontPhi +
+          boundaryCfg.widowsPeakAmp * Math.exp(-Math.pow(theta / 0.26, 2)) -
+          boundaryCfg.templeRecess * Math.pow(Math.min(1, absT / 0.78), 1.55)
+        : naturalScalpBoundaryPhi(theta, boundaryCfg);
+
+      // Taper shadow drop gracefully toward the temple sides so it never intrudes near ears/brows
+      const sideTaper = 1 - Math.pow(absT / Math.max(0.1, opts.maxAbsTheta), 2.4) * 0.45;
+      const phiStart = Math.max(0.18, basePhi - opts.innerOffsetRad);
+      const phiEnd = basePhi + opts.outerDropRad * sideTaper;
+      const phi = THREE.MathUtils.lerp(phiStart, phiEnd, v);
+
+      const { point } = sampler.sample(phi, theta, 0.0016);
+      point.y = Math.max(opts.minY, point.y);
+      sampler.ensureOutsideHead(point, 0.0015);
+      positions.push(point.x, point.y, point.z);
+      uvs.push(u * 4.0, v);
+
+      // Fade lateral ends cleanly to zero as well
+      const endFade = 1 - Math.pow(absT / Math.max(0.1, opts.maxAbsTheta), 4.0) * 0.7;
+      colors.push(endFade, endFade, endFade);
+    }
+  }
+
+  const stride = segs + 1;
+  for (let r = 0; r < rings; r++) {
+    for (let s = 0; s < segs; s++) {
+      const a = r * stride + s;
+      const b = a + 1;
+      const c = (r + 1) * stride + s;
+      const d = c + 1;
+      indices.push(a, c, b);
+      indices.push(b, c, d);
+    }
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  transferScalpRootNormals(geo, sampler, 1.0, 1.0);
+  return geo;
+}
+
+/**
+ * Adds ultra-fine, soft-feathered hairline baby-hair transition wisps and subtle outer
+ * silhouette flyaways so the hair-to-skin transition and head silhouette read organically
+ * under two-pass soft alpha rendering.
+ */
+function addBabyHairAndFlyawayWisps(
+  sampler: ExactHeadSurfaceSampler,
+  rng: () => number,
+  boundaryCfg: ScalpBoundaryConfig,
+  cardGeos: THREE.BufferGeometry[],
+  opts: {
+    babyHairCount: number;
+    flyawayCount: number;
+    maxAbsTheta: number;
+    direction: 'forward' | 'backward';
+    flyawayLift: number;
+    minY: number;
+  }
+): void {
+  // 1. Delicate baby-hair transition strands right along frontal & temple hairline
+  for (let i = 0; i < opts.babyHairCount; i++) {
+    const frac = i / Math.max(1, opts.babyHairCount - 1) - 0.5;
+    const theta = frac * 2 * opts.maxAbsTheta + (rng() - 0.5) * 0.035;
+    const smoothFrontPhi =
+      boundaryCfg.frontPhi +
+      boundaryCfg.widowsPeakAmp * Math.exp(-Math.pow(theta / 0.26, 2)) -
+      boundaryCfg.templeRecess * Math.pow(Math.min(1, Math.abs(theta) / 0.78), 1.55) +
+      (rng() - 0.5) * 0.02;
+
+    const lenPhi = 0.055 + rng() * 0.045;
+    const phiStart = opts.direction === 'forward' ? smoothFrontPhi - lenPhi * 0.65 : smoothFrontPhi + 0.015;
+    const dPhi = opts.direction === 'forward' ? lenPhi : -lenPhi * 1.15;
+    const dTheta = (opts.direction === 'forward' ? -theta * 0.08 : theta * 0.1) + (rng() - 0.5) * 0.14;
+
+    const pts = traceScalpNormalCurve(
+      sampler,
+      phiStart,
+      theta,
+      dPhi,
+      dTheta,
+      [0.0018, 0.0024, 0.0022, 0.0019],
+      (_t, p) => {
+        p.y = Math.max(opts.minY, p.y);
+      }
+    );
+    const w = 0.016 + rng() * 0.012;
+    cardGeos.push(buildCurvedHairCard(sampler, pts, w * 0.75, w, w * 0.22, (rng() - 0.5) * 0.16, 0.001, rng(), 3));
+  }
+
+  // 2. Subtle crown & parietal silhouette flyaway strands catching room rim backlight
+  const golden = Math.PI * (3 - Math.sqrt(5));
+  for (let i = 0; i < opts.flyawayCount; i++) {
+    const r = 0.22 + Math.sqrt((i + 0.5) / opts.flyawayCount) * 0.58;
+    const theta = ((i * golden + 1.7) % (Math.PI * 2)) - Math.PI;
+    const maxPhi = naturalScalpBoundaryPhi(theta, boundaryCfg);
+    const phi0 = r * maxPhi * 0.72;
+    const dPhi = (opts.direction === 'backward' && Math.abs(theta) < 1.2 ? -0.14 : 0.14) * (0.8 + rng() * 0.45);
+    const dTheta = (rng() - 0.5) * 0.26;
+    const lift = opts.flyawayLift * (0.85 + rng() * 0.35);
+
+    const pts = traceScalpNormalCurve(
+      sampler,
+      phi0,
+      theta,
+      dPhi,
+      dTheta,
+      [0.0022, lift * 0.95, lift * 1.08, lift * 0.72],
+      (_t, p) => {
+        if (Math.abs(theta) < 0.95) p.y = Math.max(opts.minY, p.y);
+      }
+    );
+    const w = 0.015 + rng() * 0.011;
+    cardGeos.push(buildCurvedHairCard(sampler, pts, w * 0.72, w, w * 0.18, (rng() - 0.5) * 0.5, 0.002, rng(), 4));
+  }
+}
+
+/**
  * Builds a sculpted fluted hair volume lock whose cross-section aligns to the true
  * local scalp surface normal and clamps every vertex outside CraniumFace and ears.
  */
@@ -922,6 +1076,21 @@ function buildLowFadeAsset(sampler: ExactHeadSurfaceSampler): THREE.Group {
     asymPhase: 0.45,
   };
 
+  // Layer 0: Soft warm forehead & temple contact shadow (AO) skirt grounding the hairline onto real skin
+  const shadowGeo = buildForeheadContactShadowSkirt(sampler, boundaryCfg, {
+    maxAbsTheta: 1.02,
+    innerOffsetRad: 0.14,
+    outerDropRad: 0.085,
+    minY: fit.hairlineMinY - 0.045,
+    useSmoothFront: true,
+  });
+  const shadowMesh = new THREE.Mesh(
+    shadowGeo,
+    new THREE.MeshStandardMaterial({ name: 'HairContactShadow', color: 0x1a100a, roughness: 1.0 })
+  );
+  shadowMesh.name = 'LowFadeContactShadow';
+  root.add(shadowMesh);
+
   // Layer A: Flush feathered scalp underlay carrying both subtle crown root support (right up to
   //          the frontal hairline -> ZERO pale slit!) and the buttery-smooth lower 0.5mm-2mm Low Fade gradient
   const underlayGeo = buildFeatheredScalpUnderlay(sampler, boundaryCfg, {
@@ -1055,6 +1224,16 @@ function buildLowFadeAsset(sampler: ExactHeadSurfaceSampler): THREE.Group {
     rollMax: 0.18,
   });
 
+  // C4. Fine baby-hair hairline transition wisps + subtle crown rim flyaways
+  addBabyHairAndFlyawayWisps(sampler, rng, boundaryCfg, cardGeos, {
+    babyHairCount: 38,
+    flyawayCount: 24,
+    maxAbsTheta: 0.90,
+    direction: 'forward',
+    flyawayLift: 0.028,
+    minY: fit.hairlineMinY - 0.006,
+  });
+
   const cardMesh = new THREE.Mesh(
     mergeHairGeometries(cardGeos),
     new THREE.MeshStandardMaterial({
@@ -1095,6 +1274,21 @@ function buildTexturedCropAsset(sampler: ExactHeadSurfaceSampler): THREE.Group {
     irregularityAmp: 0.02,
     asymPhase: 1.25,
   };
+
+  // Layer 0: Soft warm forehead & fringe ambient-occlusion contact shadow skirt
+  const shadowGeo = buildForeheadContactShadowSkirt(sampler, boundaryCfg, {
+    maxAbsTheta: 1.00,
+    innerOffsetRad: 0.18,
+    outerDropRad: 0.125,
+    minY: 0.255,
+    useSmoothFront: true,
+  });
+  const shadowMesh = new THREE.Mesh(
+    shadowGeo,
+    new THREE.MeshStandardMaterial({ name: 'HairContactShadow', color: 0x1a100a, roughness: 1.0 })
+  );
+  shadowMesh.name = 'TexturedCropContactShadow';
+  root.add(shadowMesh);
 
   // Layer A: Flush feathered scalp underlay (smooth lower taper on sides/nape, cleanly inset behind fringe)
   const underlayGeo = buildFeatheredScalpUnderlay(sampler, boundaryCfg, {
@@ -1331,6 +1525,16 @@ function buildTexturedCropAsset(sampler: ExactHeadSurfaceSampler): THREE.Group {
     rollMax: 0.24,
   });
 
+  // Subtle tousled rim flyaways for organic live-camera silhouette (no frontal baby-hair row beneath overhanging fringe)
+  addBabyHairAndFlyawayWisps(sampler, rng, boundaryCfg, cardGeos, {
+    babyHairCount: 0,
+    flyawayCount: 28,
+    maxAbsTheta: 0.92,
+    direction: 'forward',
+    flyawayLift: 0.048,
+    minY: 0.275,
+  });
+
   const clumpMesh = new THREE.Mesh(
     mergeHairGeometries(clumpGeos),
     new THREE.MeshStandardMaterial({ name: 'HairVolumeClumps', color: 0x1a1512, roughness: 0.68 })
@@ -1378,6 +1582,21 @@ function buildSlickBackAsset(sampler: ExactHeadSurfaceSampler): THREE.Group {
     irregularityAmp: 0.013,
     asymPhase: 2.1,
   };
+
+  // Layer 0: Soft warm forehead & temple contact shadow (AO) skirt under the swept-back hairline
+  const shadowGeo = buildForeheadContactShadowSkirt(sampler, boundaryCfg, {
+    maxAbsTheta: 0.98,
+    innerOffsetRad: 0.14,
+    outerDropRad: 0.085,
+    minY: 0.31,
+    useSmoothFront: true,
+  });
+  const shadowMesh = new THREE.Mesh(
+    shadowGeo,
+    new THREE.MeshStandardMaterial({ name: 'HairContactShadow', color: 0x1a100a, roughness: 1.0 })
+  );
+  shadowMesh.name = 'SlickBackContactShadow';
+  root.add(shadowMesh);
 
   // Layer A: Flush feathered scalp underlay (smooth temple/over-ear/nape foundation, cleanly inset at forehead)
   const underlayGeo = buildFeatheredScalpUnderlay(sampler, boundaryCfg, {
@@ -1541,6 +1760,16 @@ function buildSlickBackAsset(sampler: ExactHeadSurfaceSampler): THREE.Group {
     widthBottom: 0.042,
     sweepTheta: 0.36, // unmistakable smooth backward comb flow along temples & sides!
     rollMax: 0.14,
+  });
+
+  // C4. Swept-back hairline baby hairs + subtle combed silhouette flyaways
+  addBabyHairAndFlyawayWisps(sampler, rng, boundaryCfg, cardGeos, {
+    babyHairCount: 36,
+    flyawayCount: 22,
+    maxAbsTheta: 0.86,
+    direction: 'backward',
+    flyawayLift: 0.044,
+    minY: 0.345,
   });
 
   const cardMesh = new THREE.Mesh(

@@ -21,6 +21,7 @@ export interface ParsedPrim {
   name: string;
   isHairCard: boolean;
   isFadeZone: boolean;
+  isContactShadow: boolean;
   isHead: boolean;
   doubleSided: boolean;
 }
@@ -93,6 +94,13 @@ export function readGlbPrimitives(glbPath: string, isHead: boolean): ParsedPrim[
           ? (getAccessorArray(p.indices) as Uint32Array)
           : Uint32Array.from({ length: positions.length / 3 }, (_, i) => i);
 
+      const isShadow = lower.includes('contactshadow') || lower.includes('shadowskirt');
+      const isCard =
+        !isShadow &&
+        (lower.includes('card') ||
+          lower.includes('strand') ||
+          lower.includes('wisp') ||
+          lower.includes('hairline'));
       prims.push({
         positions,
         normals,
@@ -100,14 +108,14 @@ export function readGlbPrimitives(glbPath: string, isHead: boolean): ParsedPrim[
         colors,
         indices,
         name,
-        isHairCard: lower.includes('card') || lower.includes('strand') || lower.includes('wisp') || lower.includes('hairline'),
-        isFadeZone: lower.includes('fade') || lower.includes('scalp') || lower.includes('underlay'),
+        isHairCard: isCard,
+        isFadeZone:
+          !isShadow &&
+          !isCard &&
+          (lower.includes('fade') || lower.includes('scalp') || lower.includes('underlay')),
+        isContactShadow: isShadow,
         isHead,
-        doubleSided:
-          lower.includes('card') ||
-          lower.includes('wisp') ||
-          lower.includes('strand') ||
-          lower.includes('hairline'),
+        doubleSided: isCard,
       });
     }
   }
@@ -163,7 +171,16 @@ function sampleFadeAlphaTex(u: number, v: number): number {
   const grainStrength = 0.08 + fadeT * 0.18;
   const follicleMod = 1 - grainStrength * 0.5 + microStrand * grainStrength;
   const edgeZero = vv > 0.94 ? Math.max(0, (1 - vv) / 0.06) : 1;
-  return THREE.MathUtils.clamp(smoothFalloff * follicleMod * edgeZero * 0.96 * 0.94, 0, 0.94);
+  return THREE.MathUtils.clamp(smoothFalloff * follicleMod * edgeZero * 0.95 * 0.93, 0, 0.93);
+}
+
+function sampleShadowAlphaTex(_u: number, v: number): number {
+  const vv = Math.max(0, Math.min(1, v));
+  return THREE.MathUtils.clamp(
+    Math.pow(1 - THREE.MathUtils.smoothstep(vv, 0.18, 0.98), 1.65) * 0.26,
+    0,
+    0.26
+  );
 }
 
 function encodePng(width: number, height: number, rgba: Uint8Array): Buffer {
@@ -278,10 +295,11 @@ function renderPanel(
   const fillDir = new THREE.Vector3(-0.62, 0.32, 0.36).normalize();
   const rimDir = new THREE.Vector3(-0.25, 0.45, -0.85).normalize();
 
-  // Render order matching runtime: Head occluder -> Scalp underlay -> Volume clumps -> Hair cards
+  // Render order matching runtime: Head occluder -> Contact shadow -> Scalp underlay -> Volume clumps -> Hair cards
   const orderedHair = [
+    ...hairPrims.filter((p) => p.isContactShadow),
     ...hairPrims.filter((p) => p.isFadeZone),
-    ...hairPrims.filter((p) => !p.isFadeZone && !p.isHairCard),
+    ...hairPrims.filter((p) => !p.isContactShadow && !p.isFadeZone && !p.isHairCard),
     ...hairPrims.filter((p) => p.isHairCard),
   ];
   const allPrims = [...headPrims, ...orderedHair];
@@ -300,8 +318,18 @@ function renderPanel(
   const halfVec = new THREE.Vector3();
 
   for (const prim of allPrims) {
-    const { positions, normals, uvs, colors, indices, isHead, isHairCard, isFadeZone, doubleSided } =
-      prim;
+    const {
+      positions,
+      normals,
+      uvs,
+      colors,
+      indices,
+      isHead,
+      isHairCard,
+      isFadeZone,
+      isContactShadow,
+      doubleSided,
+    } = prim;
     for (let i = 0; i < indices.length; i += 3) {
       const i0 = indices[i];
       const i1 = indices[i + 1];
@@ -368,17 +396,27 @@ function renderPanel(
 
           const z = w0 * sz0 + w1 * sz1 + w2 * sz2;
           const pidx = py * w + px;
-          // Mirror polygonOffset on fade underlay so flush scalp contact never Z-fights
-          const depthBias = isFadeZone ? -0.0004 : 0;
+          // Mirror polygonOffset on contact shadow & fade underlay so flush scalp contact never Z-fights
+          const depthBias = isContactShadow ? -0.0005 : isFadeZone ? -0.0004 : 0;
           if (z + depthBias >= zbuf[pidx]) continue;
 
           let strandShade = 1.0;
           let blendAlpha = 1.0;
-          if (isHairCard && uvs) {
+          let writeDepth = !isFadeZone && !isContactShadow;
+          if (isContactShadow && uvs) {
+            const uu = w0 * u0 + w1 * u1 + w2 * u2;
+            const vv = w0 * tv0 + w1 * tv1 + w2 * tv2;
+            const vr = w0 * c0r + w1 * c1r + w2 * c2r;
+            blendAlpha = sampleShadowAlphaTex(uu, vv) * vr;
+            if (blendAlpha <= 0.01) continue;
+          } else if (isHairCard && uvs) {
             const uu = w0 * u0 + w1 * u1 + w2 * u2;
             const vv = w0 * tv0 + w1 * tv1 + w2 * tv2;
             const sample = sampleHairCardTex(uu, vv);
-            if (sample.alpha < 0.34) continue;
+            if (sample.alpha < 0.04) continue;
+            // Mirror two-pass hair cards: crisp core writes Z, soft feathered tips alpha-blend smoothly!
+            blendAlpha = sample.alpha >= 0.48 ? 1.0 : Math.min(0.94, sample.alpha * 1.45);
+            writeDepth = sample.alpha >= 0.48;
             strandShade = sample.strandShade;
           } else if (isFadeZone && uvs) {
             const uu = w0 * u0 + w1 * u1 + w2 * u2;
@@ -387,7 +425,7 @@ function renderPanel(
             if (blendAlpha <= 0.02) continue;
           }
 
-          if (!isFadeZone) {
+          if (writeDepth) {
             zbuf[pidx] = z;
           }
 
@@ -408,7 +446,7 @@ function renderPanel(
           const ndlKey = Math.max(0, triN.dot(keyDir));
           const ndlFill = Math.max(0, triN.dot(fillDir));
           const ndlRim =
-            Math.pow(1 - Math.max(0, triN.dot(viewDir)), 2.4) *
+            Math.pow(1 - Math.max(0, triN.dot(viewDir)), 2.6) *
             Math.max(0.15, triN.dot(rimDir) * 0.5 + 0.5);
 
           let r: number;
@@ -419,6 +457,11 @@ function renderPanel(
             r = 216 * light;
             g = 176 * light;
             b = 148 * light;
+          } else if (isContactShadow) {
+            // Warm skin-ambient shadow tint right under hairline & fringe
+            r = 32;
+            g = 19;
+            b = 12;
           } else {
             const vr = w0 * c0r + w1 * c1r + w2 * c2r;
             const vg = w0 * c0g + w1 * c1g + w2 * c2g;
@@ -427,17 +470,17 @@ function renderPanel(
             halfVec.copy(keyDir).add(viewDir).normalize();
             const ndh = Math.max(0, triN.dot(halfVec));
             const specPower = isSlickBack ? 24 : 14;
-            const specStrength = isSlickBack ? 0.22 : isFadeZone ? 0.04 : 0.13;
+            const specStrength = isSlickBack ? 0.24 : isFadeZone ? 0.04 : 0.15;
             const spec = Math.pow(ndh, specPower) * specStrength * strandShade;
 
-            const baseR = isFadeZone ? 46 : 34;
-            const baseG = isFadeZone ? 39 : 28;
-            const baseB = isFadeZone ? 34 : 24;
+            const baseR = isFadeZone ? 46 : 36;
+            const baseG = isFadeZone ? 39 : 30;
+            const baseB = isFadeZone ? 34 : 25;
             const diff = 0.38 + ndlKey * 0.58 + ndlFill * 0.22;
 
-            r = baseR * vr * strandShade * diff + spec * 150 + ndlRim * 20 * strandShade;
-            g = baseG * vg * strandShade * diff + spec * 132 + ndlRim * 17 * strandShade;
-            b = baseB * vb * strandShade * diff + spec * 115 + ndlRim * 14 * strandShade;
+            r = baseR * vr * strandShade * diff + spec * 155 + ndlRim * 24 * strandShade;
+            g = baseG * vg * strandShade * diff + spec * 136 + ndlRim * 20 * strandShade;
+            b = baseB * vb * strandShade * diff + spec * 118 + ndlRim * 16 * strandShade;
           }
 
           const oidx = pidx * 4;

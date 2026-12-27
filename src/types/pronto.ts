@@ -131,6 +131,12 @@ export interface BookingDraft {
   rescheduleBookingId: string | null;
 }
 
+export interface FaceShapeRatios {
+  lengthToCheek: number;
+  foreheadToJaw: number;
+  jawToCheek: number;
+}
+
 export interface PersistedState {
   cashbox: number;
   revenueToday: number;
@@ -143,4 +149,6 @@ export interface PersistedState {
   savedStyles: StyleId[];
   userPhone: string | null;
   selectedStyleId: StyleId;
+  detectedFaceShape: FaceShape | null;
+  detectedFaceRatios: FaceShapeRatios | null;
 }

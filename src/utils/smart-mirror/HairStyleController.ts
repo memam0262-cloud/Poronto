@@ -371,7 +371,8 @@ export class HairStyleController {
           typeof mat.userData.baseOpacity === 'number' ? mat.userData.baseOpacity : 1.0;
 
         mat.opacity = effectiveOpacity * baseOpacity;
-        if (zone !== 'fade') {
+        const alwaysTransparent = zone === 'fade' || zone === 'shadow' || zone === 'cardFeather';
+        if (!alwaysTransparent) {
           const wantTransparent = isFading;
           if (mat.transparent !== wantTransparent) {
             mat.transparent = wantTransparent;

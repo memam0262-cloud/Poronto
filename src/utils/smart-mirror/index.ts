@@ -6,3 +6,4 @@ export * from './HairFitCalibration';
 export * from './HairMaterialFactory';
 export * from './HairAssetLoader';
 export * from './HairStyleController';
+export * from './cameraLightingEstimator';

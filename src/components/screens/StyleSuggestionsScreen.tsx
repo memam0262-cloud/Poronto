@@ -14,15 +14,19 @@ const FACE_SHAPES: Array<{ id: FaceShape; en: string; ar: string }> = [
 ];
 
 export const StyleSuggestionsScreen: React.FC = () => {
-  const { lang, navigate, selectStyle, startBooking } = usePronto();
+  const { lang, navigate, state, selectStyle, startBooking } = usePronto();
   const isAr = lang === 'ar';
-  const [faceShape, setFaceShape] = useState<FaceShape>('oval');
+  const [faceShape, setFaceShape] = useState<FaceShape>(() => state.detectedFaceShape ?? 'oval');
 
   const rankedStyles = useMemo(() => {
     return [...HAIRSTYLES].sort(
       (a, b) => b.faceMatch[faceShape].percent - a.faceMatch[faceShape].percent
     );
   }, [faceShape]);
+
+  const detectedLabel = state.detectedFaceShape
+    ? FACE_SHAPES.find((s) => s.id === state.detectedFaceShape)
+    : null;
 
   return (
     <div className="min-h-screen w-full flex flex-col bg-light-surface">
@@ -31,18 +35,44 @@ export const StyleSuggestionsScreen: React.FC = () => {
       <main className="flex-1 w-full max-w-5xl mx-auto px-5 md:px-8 pt-6 pb-28 lg:pb-12 flex flex-col gap-6 animate-pronto-in">
         {/* Face Shape Selector */}
         <section className="flex flex-col gap-3">
-          <h2 className="font-headline text-headline-lg-mobile md:text-headline-lg font-bold text-light-on-surface">
-            {isAr ? 'اختر شكل وجهك' : 'Select your face shape'}
-          </h2>
-          <p className="font-body text-body-md text-light-on-surface-variant">
-            {isAr
-              ? 'قصات شعر مختارة بعناية لتحقيق التوازن المثالي لملامحك.'
-              : 'Curated haircuts tailored to balance your features.'}
-          </p>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="font-headline text-headline-lg-mobile md:text-headline-lg font-bold text-light-on-surface">
+                {isAr ? 'اختر شكل وجهك' : 'Select your face shape'}
+              </h2>
+              <p className="font-body text-body-md text-light-on-surface-variant mt-0.5">
+                {detectedLabel
+                  ? isAr
+                    ? `تم رصد شكل وجهك تلقائياً عبر المرآة الذكية: ${detectedLabel.ar}`
+                    : `Auto-detected via Smart Mirror: ${detectedLabel.en} face`
+                  : isAr
+                    ? 'قصات شعر مختارة بعناية لتحقيق التوازن المثالي لملامحك.'
+                    : 'Curated haircuts tailored to balance your features.'}
+              </p>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => navigate('mirror')}
+              className="min-h-[42px] px-4 py-2 rounded-md bg-light-surface-container border border-light-outline-variant text-light-primary font-label text-label-sm font-semibold inline-flex items-center gap-2 hover:border-light-primary transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <ScanFace className="w-4 h-4 text-light-primary-container shrink-0" strokeWidth={1.75} aria-hidden="true" />
+              <span>
+                {detectedLabel
+                  ? isAr
+                    ? 'إعادة القياس بالمرآة'
+                    : 'Re-scan in Mirror'
+                  : isAr
+                    ? 'اكتشف شكل وجهك بالكاميرا'
+                    : 'Detect shape with camera'}
+              </span>
+            </button>
+          </div>
 
           <div className="grid grid-cols-4 max-w-lg gap-2 pt-1">
             {FACE_SHAPES.map((shape) => {
               const active = shape.id === faceShape;
+              const isDetected = state.detectedFaceShape === shape.id;
               return (
                 <button
                   key={shape.id}
@@ -55,6 +85,7 @@ export const StyleSuggestionsScreen: React.FC = () => {
                   }`}
                 >
                   {isAr ? shape.ar : shape.en}
+                  {isDetected ? ' · ✓' : ''}
                 </button>
               );
             })}
