@@ -91,13 +91,15 @@ export class HeadModelController {
   private offsetLocal: [number, number, number];
   private currentFadeOpacity = 0;
   private debugVisible = false;
+  private occluderOnly = false;
   private status: HeadModelStatus;
   private onStatusChange?: (status: HeadModelStatus) => void;
 
   constructor(
     config: HeadModelConfig = {},
     debug = false,
-    onStatusChange?: (status: HeadModelStatus) => void
+    onStatusChange?: (status: HeadModelStatus) => void,
+    occluderOnly = false
   ) {
     this.rootGroup = new THREE.Group();
     this.rootGroup.name = 'pronto-3d-head-model-root';
@@ -110,6 +112,7 @@ export class HeadModelController {
     this.debugRig = createCalibrationDebugRig();
     this.debugRig.visible = debug;
     this.debugVisible = debug;
+    this.occluderOnly = occluderOnly;
     this.rootGroup.add(this.debugRig);
 
     this.loader = new GLTFLoader();
@@ -141,6 +144,18 @@ export class HeadModelController {
     if (this.debugVisible === visible) return;
     this.debugVisible = visible;
     this.debugRig.visible = visible;
+  }
+
+  /**
+   * When enabled, the tracked 3D head mesh renders strictly to the WebGL depth buffer
+   * (colorWrite = false, depthWrite = true, renderOrder = 1) so 3D hairstyles rendered
+   * afterward are physically occluded by the user's real head, face, and ears without
+   * painting clay over the live camera feed.
+   */
+  public setOccluderOnly(enabled: boolean): void {
+    if (this.occluderOnly === enabled) return;
+    this.occluderOnly = enabled;
+    this.applyMaterialVisibilityMode();
   }
 
   public updateConfig(config: HeadModelConfig): void {
@@ -190,8 +205,19 @@ export class HeadModelController {
     this.modelSlot.position.set(this.offsetLocal[0], this.offsetLocal[1], this.offsetLocal[2]);
   }
 
+  private applyMaterialVisibilityMode(): void {
+    for (let i = 0; i < this.managedMaterials.length; i++) {
+      const entry = this.managedMaterials[i];
+      entry.material.colorWrite = !this.occluderOnly;
+      entry.material.depthWrite = true;
+      entry.material.transparent = !this.occluderOnly;
+      entry.material.needsUpdate = true;
+    }
+    this.applyFadeOpacity();
+  }
+
   private applyFadeOpacity(): void {
-    const effectiveOpacity = this.baseOpacity * this.currentFadeOpacity;
+    const effectiveOpacity = this.occluderOnly ? 1.0 : this.baseOpacity * this.currentFadeOpacity;
     for (let i = 0; i < this.managedMaterials.length; i++) {
       const entry = this.managedMaterials[i];
       entry.material.opacity = entry.originalOpacity * effectiveOpacity;
@@ -238,12 +264,15 @@ export class HeadModelController {
           node.castShadow = false;
           node.receiveShadow = false;
           node.frustumCulled = true;
+          // Render head occluder strictly before 3D hair assets (renderOrder = 4)
+          node.renderOrder = 1;
 
           const materials = Array.isArray(node.material) ? node.material : [node.material];
           for (const mat of materials) {
             if (!mat) continue;
             const originalOpacity = Number.isFinite(mat.opacity) ? mat.opacity : 1;
-            mat.transparent = true;
+            mat.transparent = !this.occluderOnly;
+            mat.colorWrite = !this.occluderOnly;
             mat.depthWrite = true;
             mat.side = THREE.FrontSide;
             if (mat instanceof THREE.MeshStandardMaterial) {
@@ -258,7 +287,7 @@ export class HeadModelController {
         this.managedMaterials = collected;
         this.modelSlot.add(root);
         this.applyCalibrationTransform();
-        this.applyFadeOpacity();
+        this.applyMaterialVisibilityMode();
 
         this.setStatus({
           state: 'loaded',
@@ -296,6 +325,8 @@ export interface HeadModelProps extends HeadModelConfig {
   parentGroup: THREE.Group | null;
   /** Optional calibration Debug mode showing XYZ axes & +Z head direction arrow (hidden by default) */
   debug?: boolean;
+  /** When true, renders depth-only head occlusion so 3D hair wraps naturally behind real facial contours */
+  occluderOnly?: boolean;
   /** Optional ref to drive smooth fadeOpacity directly from the WebGL render loop */
   controllerRef?: React.MutableRefObject<HeadModelController | null>;
   /** Optional status callback when the GLB model loads or fails */
@@ -314,6 +345,7 @@ export const HeadModel: React.FC<HeadModelProps> = ({
   scaleMultiplier = 1.0,
   offsetLocal,
   debug = false,
+  occluderOnly = false,
   controllerRef,
   onStatusChange,
 }) => {
@@ -336,7 +368,8 @@ export const HeadModel: React.FC<HeadModelProps> = ({
         offsetLocal: [offsetX, offsetY, offsetZ],
       },
       debug,
-      (nextStatus) => onStatusChangeRef.current?.(nextStatus)
+      (nextStatus) => onStatusChangeRef.current?.(nextStatus),
+      occluderOnly
     );
 
     parentGroup.add(controller.rootGroup);
@@ -373,6 +406,12 @@ export const HeadModel: React.FC<HeadModelProps> = ({
     if (!controller) return;
     controller.setDebugVisible(debug);
   }, [debug]);
+
+  useEffect(() => {
+    const controller = internalControllerRef.current;
+    if (!controller) return;
+    controller.setOccluderOnly(occluderOnly);
+  }, [occluderOnly]);
 
   return null;
 };

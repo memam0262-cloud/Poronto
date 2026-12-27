@@ -1,0 +1,176 @@
+import * as THREE from 'three';
+
+export interface HairFitCalibrationProfile {
+  /** Local position offset [x, y, z] in normalized head-width units relative to hairMountSlot */
+  offset: [number, number, number];
+  /** Local Euler rotation [pitchX, yawY, rollZ] in degrees */
+  rotationDeg: [number, number, number];
+  /** Local non-uniform scale [x, y, z] calibrated to head_proxy_v1.glb */
+  scale: [number, number, number];
+  /** Reference crown anchor on the tracked head model (for scalp alignment telemetry) */
+  scalpCrownTarget: [number, number, number];
+  /** Reference front hairline anchor on the tracked head model */
+  foreheadAnchor: [number, number, number];
+}
+
+export interface HairFitRuntimeOverride {
+  /** Live user scale multiplier from the PRONTO size slider (default 1.0) */
+  scaleMultiplier?: number;
+  /** Optional user vertical/horizontal fine nudge in normalized head units */
+  offsetNudge?: [number, number, number];
+  /** Optional user rotation fine nudge [x, y, z] in degrees */
+  rotationNudgeDeg?: [number, number, number];
+}
+
+export interface HairAlignmentMetrics {
+  effectiveOffset: [number, number, number];
+  effectiveRotationDeg: [number, number, number];
+  effectiveScale: [number, number, number];
+  boundsMin: [number, number, number];
+  boundsMax: [number, number, number];
+  boundsSize: [number, number, number];
+  /** Signed vertical gap between hair crown top and scalp crown target (+ = crown volume lift) */
+  crownLiftUnits: number;
+  /** Signed vertical margin between hair front bottom and brow safety ceiling (Y = 0.24) */
+  browClearanceUnits: number;
+}
+
+const _tmpBox = new THREE.Box3();
+const _tmpSize = new THREE.Vector3();
+
+/**
+ * Clamps runtime overrides safely so user slider adjustments never detach the 3D hair
+ * from the tracked scalp or invert scale axes.
+ */
+export function clampHairRuntimeOverride(
+  override?: HairFitRuntimeOverride
+): Required<HairFitRuntimeOverride> {
+  const scaleMultiplier = THREE.MathUtils.clamp(override?.scaleMultiplier ?? 1.0, 0.78, 1.32);
+  const nudge = override?.offsetNudge ?? [0, 0, 0];
+  const rotNudge = override?.rotationNudgeDeg ?? [0, 0, 0];
+
+  return {
+    scaleMultiplier,
+    offsetNudge: [
+      THREE.MathUtils.clamp(nudge[0], -0.15, 0.15),
+      THREE.MathUtils.clamp(nudge[1], -0.15, 0.15),
+      THREE.MathUtils.clamp(nudge[2], -0.15, 0.15),
+    ],
+    rotationNudgeDeg: [
+      THREE.MathUtils.clamp(rotNudge[0], -15, 15),
+      THREE.MathUtils.clamp(rotNudge[1], -15, 15),
+      THREE.MathUtils.clamp(rotNudge[2], -15, 15),
+    ],
+  };
+}
+
+/**
+ * Applies the calibrated local position, rotation, and scale transform to a 3D hairstyle
+ * container attached inside `hairMountSlot`.
+ */
+export function applyHairFitCalibration(
+  hairContainer: THREE.Object3D,
+  profile: HairFitCalibrationProfile,
+  override?: HairFitRuntimeOverride
+): {
+  effectiveOffset: [number, number, number];
+  effectiveRotationDeg: [number, number, number];
+  effectiveScale: [number, number, number];
+} {
+  const safe = clampHairRuntimeOverride(override);
+
+  // Subtle vertical compensation when user scales hair up/down so the scalp base stays seated
+  const scaleDelta = safe.scaleMultiplier - 1.0;
+  const seatCompensationY = -scaleDelta * 0.18;
+
+  const ox = profile.offset[0] + safe.offsetNudge[0];
+  const oy = profile.offset[1] + safe.offsetNudge[1] + seatCompensationY;
+  const oz = profile.offset[2] + safe.offsetNudge[2];
+
+  const rx = profile.rotationDeg[0] + safe.rotationNudgeDeg[0];
+  const ry = profile.rotationDeg[1] + safe.rotationNudgeDeg[1];
+  const rz = profile.rotationDeg[2] + safe.rotationNudgeDeg[2];
+
+  const sx = profile.scale[0] * safe.scaleMultiplier;
+  const sy = profile.scale[1] * safe.scaleMultiplier;
+  const sz = profile.scale[2] * safe.scaleMultiplier;
+
+  hairContainer.position.set(ox, oy, oz);
+  hairContainer.rotation.set(
+    THREE.MathUtils.degToRad(rx),
+    THREE.MathUtils.degToRad(ry),
+    THREE.MathUtils.degToRad(rz),
+    'YXZ'
+  );
+  hairContainer.scale.set(sx, sy, sz);
+  hairContainer.updateMatrix();
+
+  return {
+    effectiveOffset: [ox, oy, oz],
+    effectiveRotationDeg: [rx, ry, rz],
+    effectiveScale: [sx, sy, sz],
+  };
+}
+
+/**
+ * Computes local-space bounding box and scalp/brow alignment metrics for a calibrated
+ * 3D hair container (used by Debug mode's bounding box helper and alignment readout).
+ */
+export function computeHairAlignmentMetrics(
+  hairContainer: THREE.Object3D,
+  profile: HairFitCalibrationProfile,
+  override?: HairFitRuntimeOverride,
+  outLocalBox?: THREE.Box3
+): HairAlignmentMetrics {
+  const applied = applyHairFitCalibration(hairContainer, profile, override);
+
+  // Compute bounding box strictly in hairMountSlot local coordinates
+  const prevParent = hairContainer.parent;
+  const localBox = outLocalBox ?? _tmpBox;
+  localBox.makeEmpty();
+
+  hairContainer.updateMatrix();
+  const rootMatrix = hairContainer.matrix;
+  const meshBox = new THREE.Box3();
+  const childToSlot = new THREE.Matrix4();
+
+  hairContainer.traverse((node) => {
+    if (!(node instanceof THREE.Mesh) || !node.geometry) return;
+    if (!node.geometry.boundingBox) {
+      node.geometry.computeBoundingBox();
+    }
+    if (!node.geometry.boundingBox) return;
+
+    node.updateMatrix();
+    if (node === hairContainer) {
+      childToSlot.copy(rootMatrix);
+    } else {
+      childToSlot.multiplyMatrices(rootMatrix, node.matrix);
+    }
+    meshBox.copy(node.geometry.boundingBox).applyMatrix4(childToSlot);
+    localBox.union(meshBox);
+  });
+
+  // Preserve reference to avoid unused var lint warning
+  void prevParent;
+
+  if (localBox.isEmpty()) {
+    localBox.set(new THREE.Vector3(-0.45, 0, -0.6), new THREE.Vector3(0.45, 0.75, 0.45));
+  }
+
+  localBox.getSize(_tmpSize);
+  const crownLiftUnits = localBox.max.y - profile.scalpCrownTarget[1];
+  const browSafetyCeilingY = 0.24;
+  const browClearanceUnits = profile.foreheadAnchor[1] - browSafetyCeilingY;
+
+  return {
+    effectiveOffset: applied.effectiveOffset,
+    effectiveRotationDeg: applied.effectiveRotationDeg,
+    effectiveScale: applied.effectiveScale,
+    boundsMin: [localBox.min.x, localBox.min.y, localBox.min.z],
+    boundsMax: [localBox.max.x, localBox.max.y, localBox.max.z],
+    boundsSize: [_tmpSize.x, _tmpSize.y, _tmpSize.z],
+    crownLiftUnits,
+    browClearanceUnits,
+  };
+}

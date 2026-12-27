@@ -49,12 +49,16 @@ import {
   ProcessedHairAsset,
 } from '../HairstyleOverlay';
 import { SafeImage } from '../SafeImage';
-import { SmartMirror3D, SmartMirror3DHandle } from '../smart-mirror';
+import { HairStyleSelector, SmartMirror3D, SmartMirror3DHandle } from '../smart-mirror';
 import {
   FaceTrackingInput,
+  getHairStyle3DById,
   getInitialMirrorEngineMode,
+  HairDebugTelemetry,
+  HairStyle3DId,
   isSmartMirror3DDebugEnabled,
   isSmartMirror3DFeatureEnabled,
+  mapLegacyStyleToHair3D,
   MirrorEngineMode,
 } from '../../utils/smart-mirror';
 
@@ -76,6 +80,10 @@ export const SmartMirrorScreen: React.FC = () => {
   const canUse3DEngine = isSmartMirror3DFeatureEnabled();
   const is3DDebugEnabled = isSmartMirror3DDebugEnabled();
   const [engineMode, setEngineMode] = useState<MirrorEngineMode>(() => getInitialMirrorEngineMode());
+  const [selected3DHairStyleId, setSelected3DHairStyleId] = useState<HairStyle3DId>(() =>
+    mapLegacyStyleToHair3D(state.selectedStyleId)
+  );
+  const [hair3DTelemetry, setHair3DTelemetry] = useState<HairDebugTelemetry | null>(null);
   const [hairColorId, setHairColorId] = useState<string>(HAIR_COLORS[0].id);
   const [autoTrackEnabled, setAutoTrackEnabled] = useState<boolean>(true);
   const [faceLocked, setFaceLocked] = useState<boolean>(false);
@@ -115,6 +123,7 @@ export const SmartMirrorScreen: React.FC = () => {
 
   const activeStyle =
     HAIRSTYLES.find((h) => h.id === state.selectedStyleId) ?? HAIRSTYLES[0];
+  const active3DHairStyle = getHairStyle3DById(selected3DHairStyleId);
   const activeColor = HAIR_COLORS.find((c) => c.id === hairColorId) ?? HAIR_COLORS[0];
   const isSaved = state.savedStyles.includes(activeStyle.id);
 
@@ -753,6 +762,15 @@ export const SmartMirrorScreen: React.FC = () => {
 
   const handleSelectStyle = (id: StyleId) => {
     selectStyle(id);
+    setSelected3DHairStyleId(mapLegacyStyleToHair3D(id));
+    setCompareState('after');
+    setSaveFeedback(null);
+  };
+
+  const handleSelect3DHairStyle = (hair3dId: HairStyle3DId) => {
+    const def = getHairStyle3DById(hair3dId);
+    setSelected3DHairStyleId(hair3dId);
+    selectStyle(def.linkedLegacyStyleId);
     setCompareState('after');
     setSaveFeedback(null);
   };
@@ -920,10 +938,14 @@ export const SmartMirrorScreen: React.FC = () => {
                 isMirrored={isLiveVideoVisible && facingMode === 'user'}
                 verticalAnchor={isLiveVideoVisible ? 'center' : 'top'}
                 selectedStyleId={activeStyle.id}
+                selectedHairStyleId={selected3DHairStyleId}
                 hairColorId={activeColor.id}
+                hairScaleMultiplier={overlayTransform.scale}
+                hairBlendOpacity={overlayTransform.opacity}
                 compareState={compareState}
                 autoTrackEnabled={autoTrackEnabled}
                 debug={is3DDebugEnabled}
+                onHairTelemetryChange={setHair3DTelemetry}
                 onWebGLUnavailable={() => setEngineMode('2d-legacy')}
               />
             )}
@@ -941,7 +963,9 @@ export const SmartMirrorScreen: React.FC = () => {
             {/* Top Overlay: Selected Style & Before/After Toggle */}
             <div className="absolute top-3 inset-x-3 z-20 flex items-center justify-between gap-2 pointer-events-none">
               <span className="pointer-events-auto px-3 py-1.5 rounded-full bg-light-surface-container-low/95 border border-light-primary text-light-primary font-label text-label-sm font-medium truncate">
-                {activeStyle.name[lang]}
+                {engineMode === '3d-foundation'
+                  ? active3DHairStyle.name[lang]
+                  : activeStyle.name[lang]}
               </span>
 
               <div className="pointer-events-auto inline-flex rounded-full bg-light-surface-container-low/95 border border-light-outline-variant p-0.5 shrink-0">
@@ -1250,49 +1274,61 @@ export const SmartMirrorScreen: React.FC = () => {
 
         {/* Right/Bottom Controls Column */}
         <div className="lg:col-span-5 flex flex-col gap-6 lg:pt-1">
-          {/* Style Selector */}
-          <section className="flex flex-col gap-3">
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="font-title text-title-md font-semibold text-light-on-surface">
-                {isAr ? 'اختر قصة للمعاينة' : 'Choose a style to preview'}
-              </h2>
-              <button
-                type="button"
-                onClick={() => navigate('suggestions')}
-                className="font-label text-label-sm font-medium text-light-primary hover:underline whitespace-nowrap cursor-pointer"
-              >
-                {isAr ? 'حسب شكل الوجه' : 'By face shape'}
-              </button>
-            </div>
+          {/* Style Selector: Dedicated 3D HairStyleSelector in 3D mode OR existing 2D legacy selector */}
+          {engineMode === '3d-foundation' ? (
+            <HairStyleSelector
+              lang={lang}
+              selectedStyleId={selected3DHairStyleId}
+              loadStatus={hair3DTelemetry?.loadStatus ?? 'idle'}
+              errorMessage={hair3DTelemetry?.errorMessage}
+              onSelectStyle={handleSelect3DHairStyle}
+              onRetry={() => mirror3DRef.current?.retryHairLoad()}
+              onBrowseByFaceShape={() => navigate('suggestions')}
+            />
+          ) : (
+            <section className="flex flex-col gap-3">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="font-title text-title-md font-semibold text-light-on-surface">
+                  {isAr ? 'اختر قصة للمعاينة' : 'Choose a style to preview'}
+                </h2>
+                <button
+                  type="button"
+                  onClick={() => navigate('suggestions')}
+                  className="font-label text-label-sm font-medium text-light-primary hover:underline whitespace-nowrap cursor-pointer"
+                >
+                  {isAr ? 'حسب شكل الوجه' : 'By face shape'}
+                </button>
+              </div>
 
-            <div className="flex gap-2.5 overflow-x-auto pb-2 lg:grid lg:grid-cols-2 lg:overflow-visible no-scrollbar">
-              {HAIRSTYLES.map((style) => {
-                const selected = style.id === activeStyle.id;
-                return (
-                  <button
-                    key={style.id}
-                    type="button"
-                    onClick={() => handleSelectStyle(style.id)}
-                    className={`shrink-0 w-28 lg:w-auto rounded-lg p-2 flex flex-col items-center gap-2 text-center border transition-colors cursor-pointer ${
-                      selected
-                        ? 'bg-light-surface-container-high border-light-primary'
-                        : 'bg-light-surface-container border-light-outline-variant hover:border-light-primary'
-                    }`}
-                  >
-                    <SafeImage
-                      src={style.image}
-                      fallbackSrc={style.fallbackImage}
-                      alt={style.name[lang]}
-                      className="w-full h-20 lg:h-28 object-cover object-top rounded-md"
-                    />
-                    <span className="font-label text-label-sm font-medium text-light-on-surface">
-                      {style.shortName[lang]}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </section>
+              <div className="flex gap-2.5 overflow-x-auto pb-2 lg:grid lg:grid-cols-2 lg:overflow-visible no-scrollbar">
+                {HAIRSTYLES.map((style) => {
+                  const selected = style.id === activeStyle.id;
+                  return (
+                    <button
+                      key={style.id}
+                      type="button"
+                      onClick={() => handleSelectStyle(style.id)}
+                      className={`shrink-0 w-28 lg:w-auto rounded-lg p-2 flex flex-col items-center gap-2 text-center border transition-colors cursor-pointer ${
+                        selected
+                          ? 'bg-light-surface-container-high border-light-primary'
+                          : 'bg-light-surface-container border-light-outline-variant hover:border-light-primary'
+                      }`}
+                    >
+                      <SafeImage
+                        src={style.image}
+                        fallbackSrc={style.fallbackImage}
+                        alt={style.name[lang]}
+                        className="w-full h-20 lg:h-28 object-cover object-top rounded-md"
+                      />
+                      <span className="font-label text-label-sm font-medium text-light-on-surface">
+                        {style.shortName[lang]}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+          )}
 
           {/* Save & Book Actions */}
           <section className="flex flex-col gap-3">

@@ -4,3 +4,5 @@ export { CameraBackgroundLayer } from './CameraBackground';
 export type { CameraBackgroundUpdateParams } from './CameraBackground';
 export { HeadModel, HeadModelController } from './HeadModel';
 export type { HeadModelProps, HeadModelStatus } from './HeadModel';
+export { HairStyleSelector } from './HairStyleSelector';
+export type { HairStyleSelectorProps } from './HairStyleSelector';
