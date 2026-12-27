@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AlertCircle,
   Bookmark,
+  Box,
   CalendarCheck,
   Camera,
   CameraOff,
@@ -48,6 +49,13 @@ import {
   ProcessedHairAsset,
 } from '../HairstyleOverlay';
 import { SafeImage } from '../SafeImage';
+import { SmartMirror3D, SmartMirror3DHandle } from '../smart-mirror';
+import {
+  FaceTrackingInput,
+  getInitialMirrorEngineMode,
+  isSmartMirror3DFeatureEnabled,
+  MirrorEngineMode,
+} from '../../utils/smart-mirror';
 
 type CameraStatus = 'idle' | 'starting' | 'active' | 'error';
 
@@ -64,6 +72,8 @@ export const SmartMirrorScreen: React.FC = () => {
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [saveFeedback, setSaveFeedback] = useState<string | null>(null);
 
+  const canUse3DEngine = isSmartMirror3DFeatureEnabled();
+  const [engineMode, setEngineMode] = useState<MirrorEngineMode>(() => getInitialMirrorEngineMode());
   const [hairColorId, setHairColorId] = useState<string>(HAIR_COLORS[0].id);
   const [autoTrackEnabled, setAutoTrackEnabled] = useState<boolean>(true);
   const [faceLocked, setFaceLocked] = useState<boolean>(false);
@@ -75,12 +85,20 @@ export const SmartMirrorScreen: React.FC = () => {
   const viewportRef = useRef<HTMLElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const mirrorCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const mirror3DRef = useRef<SmartMirror3DHandle | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
-  // Zero-lag mutable refs read inside the 60fps synced mirror canvas loop
+  // Zero-lag mutable refs read inside the 60fps synced mirror canvas & 3D WebGL loops
   const poseSmootherRef = useRef<HeadPoseSmoother>(new HeadPoseSmoother());
   const trackedPoseRef = useRef<HeadPose | null>(null);
+  const trackingInputRef = useRef<FaceTrackingInput>({
+    pose: null,
+    facialTransformationMatrix: null,
+    isMirrored: true,
+    verticalAnchor: 'center',
+    timestampMs: 0,
+  });
   const overlayVisibilityRef = useRef<number>(0);
   const hairMaskRef = useRef<HairSegmentationMask | null>(null);
   const cameraProfileRef = useRef<CameraProfile>(DEFAULT_CAMERA_PROFILE);
@@ -89,6 +107,7 @@ export const SmartMirrorScreen: React.FC = () => {
   const transformRef = useRef<OverlayTransform>(DEFAULT_OVERLAY_TRANSFORM);
   const compareRef = useRef<'after' | 'before'>('after');
   const autoTrackRef = useRef<boolean>(true);
+  const engineModeRef = useRef<MirrorEngineMode>(engineMode);
   const styleIdRef = useRef<StyleId>(state.selectedStyleId);
   const dragStateRef = useRef<{ pointerId: number; lastX: number; lastY: number } | null>(null);
 
@@ -97,10 +116,11 @@ export const SmartMirrorScreen: React.FC = () => {
   const activeColor = HAIR_COLORS.find((c) => c.id === hairColorId) ?? HAIR_COLORS[0];
   const isSaved = state.savedStyles.includes(activeStyle.id);
 
-  // Keep synchronous refs updated for the live render loop
+  // Keep synchronous refs updated for both 2D and 3D live render loops
   transformRef.current = overlayTransform;
   compareRef.current = compareState;
   autoTrackRef.current = autoTrackEnabled;
+  engineModeRef.current = engineMode;
   styleIdRef.current = activeStyle.id;
 
   const stopCamera = useCallback(() => {
@@ -156,6 +176,13 @@ export const SmartMirrorScreen: React.FC = () => {
         streamRef.current = stream;
         poseSmootherRef.current.reset();
         trackedPoseRef.current = null;
+        trackingInputRef.current = {
+          pose: null,
+          facialTransformationMatrix: null,
+          isMirrored: requestedFacing === 'user',
+          verticalAnchor: 'center',
+          timestampMs: performance.now(),
+        };
         overlayVisibilityRef.current = 0;
         hairMaskRef.current = null;
         setFaceLocked(false);
@@ -307,12 +334,13 @@ export const SmartMirrorScreen: React.FC = () => {
     });
   }, []);
 
-  // Re-paint uploaded photo composite whenever style, color, transform, or Before/After changes
+  // Re-paint uploaded photo composite whenever style, color, transform, engine, or Before/After changes
   useEffect(() => {
-    if (!uploadedPhoto) return;
+    if (!uploadedPhoto || engineMode !== '2d-legacy') return;
     paintUploadedComposite();
   }, [
     uploadedPhoto,
+    engineMode,
     activeAsset,
     activeStyle.id,
     overlayTransform,
@@ -348,6 +376,13 @@ export const SmartMirrorScreen: React.FC = () => {
         if (cancelled) return;
 
         trackedPoseRef.current = pose;
+        trackingInputRef.current = {
+          pose,
+          facialTransformationMatrix: pose?.facialTransformationMatrix ?? null,
+          isMirrored: false,
+          verticalAnchor: 'top',
+          timestampMs: performance.now(),
+        };
         hairMaskRef.current = mask;
         const confident = Boolean(pose && pose.confidence >= 0.45);
         overlayVisibilityRef.current = confident && pose ? pose.confidence : 0;
@@ -392,18 +427,18 @@ export const SmartMirrorScreen: React.FC = () => {
       rafId = window.requestAnimationFrame(tick);
 
       const videoEl = videoRef.current;
-      const canvas = mirrorCanvasRef.current;
       const viewportEl = viewportRef.current;
+      const is3DMode = engineModeRef.current === '3d-foundation';
+      const canvas = is3DMode ? null : mirrorCanvasRef.current;
       const asset = activeAssetRef.current;
 
       if (
         processingFrame ||
         !videoEl ||
-        !canvas ||
         !viewportEl ||
-        !asset ||
         videoEl.readyState < 2 ||
-        videoEl.videoWidth === 0
+        videoEl.videoWidth === 0 ||
+        (!is3DMode && (!canvas || !asset))
       ) {
         return;
       }
@@ -414,47 +449,64 @@ export const SmartMirrorScreen: React.FC = () => {
       if (cssW <= 0 || cssH <= 0) return;
 
       const dpr = Math.min(window.devicePixelRatio || 1, maxDpr);
-      const targetW = Math.round(cssW * dpr);
-      const targetH = Math.round(cssH * dpr);
-      if (canvas.width !== targetW || canvas.height !== targetH) {
-        canvas.width = targetW;
-        canvas.height = targetH;
+      let ctx: CanvasRenderingContext2D | null = null;
+      if (!is3DMode && canvas) {
+        const targetW = Math.round(cssW * dpr);
+        const targetH = Math.round(cssH * dpr);
+        if (canvas.width !== targetW || canvas.height !== targetH) {
+          canvas.width = targetW;
+          canvas.height = targetH;
+        }
+        ctx = canvas.getContext('2d');
+        if (!ctx) return;
       }
-
-      const ctx = canvas.getContext('2d');
-      if (!ctx) return;
 
       const isMirrored = facingMode === 'user';
       const isNewVideoFrame = videoEl.currentTime !== lastVideoTime;
 
-      // Paint immediately if no new video frame arrived yet (e.g. slider/style interaction)
+      // Paint immediately in 2D mode if no new video frame arrived yet (e.g. slider/style interaction)
       if (!isNewVideoFrame || !autoTrackRef.current || compareRef.current === 'before') {
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        renderRealisticMirrorFrame(ctx, {
-          source: videoEl,
-          drawBase: true,
-          destWidth: cssW,
-          destHeight: cssH,
-          isMirrored,
-          verticalAnchor: 'center',
-          hairCanvas: asset.canvas,
-          metrics: asset.metrics,
-          styleId: styleIdRef.current,
-          pose: autoTrackRef.current ? trackedPoseRef.current : null,
-          hairMask: autoTrackRef.current ? hairMaskRef.current : null,
-          cameraProfile: cameraProfileRef.current,
-          offsetXPercent: transformRef.current.x,
-          offsetYPercent: transformRef.current.y,
-          userScale: transformRef.current.scale,
-          opacity: transformRef.current.opacity,
-          overlayVisibility: autoTrackRef.current ? overlayVisibilityRef.current : 1,
-          allowManualStatic: !autoTrackRef.current,
-          isLiveWebcam: true,
-          showAfter: compareRef.current === 'after',
-          nowMs: performance.now(),
-          fallbackWidthPercent: asset.fallbackWidthPercent,
-          fallbackCenterYPercent: asset.fallbackCenterYPercent,
-        });
+        if (is3DMode) {
+          if (!autoTrackRef.current || compareRef.current === 'before') {
+            trackingInputRef.current = {
+              pose: null,
+              facialTransformationMatrix: null,
+              isMirrored,
+              verticalAnchor: 'center',
+              timestampMs: performance.now(),
+            };
+          }
+          return;
+        }
+
+        if (ctx && asset) {
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          renderRealisticMirrorFrame(ctx, {
+            source: videoEl,
+            drawBase: true,
+            destWidth: cssW,
+            destHeight: cssH,
+            isMirrored,
+            verticalAnchor: 'center',
+            hairCanvas: asset.canvas,
+            metrics: asset.metrics,
+            styleId: styleIdRef.current,
+            pose: autoTrackRef.current ? trackedPoseRef.current : null,
+            hairMask: autoTrackRef.current ? hairMaskRef.current : null,
+            cameraProfile: cameraProfileRef.current,
+            offsetXPercent: transformRef.current.x,
+            offsetYPercent: transformRef.current.y,
+            userScale: transformRef.current.scale,
+            opacity: transformRef.current.opacity,
+            overlayVisibility: autoTrackRef.current ? overlayVisibilityRef.current : 1,
+            allowManualStatic: !autoTrackRef.current,
+            isLiveWebcam: true,
+            showAfter: compareRef.current === 'after',
+            nowMs: performance.now(),
+            fallbackWidthPercent: asset.fallbackWidthPercent,
+            fallbackCenterYPercent: asset.fallbackCenterYPercent,
+          });
+        }
         return;
       }
 
@@ -463,8 +515,8 @@ export const SmartMirrorScreen: React.FC = () => {
       frameIndex += 1;
       const timestampMs = performance.now();
 
-      // Adaptive hair segmentation cadence keeps iPhone/Android/iPad locked at smooth frame rates
-      const shouldSegment = frameIndex % segCadence === 1 || !hairMaskRef.current;
+      // Adaptive hair segmentation runs in 2D mode; skipped in Phase 1 3D mode to keep iOS/iPad fast
+      const shouldSegment = !is3DMode && (frameIndex % segCadence === 1 || !hairMaskRef.current);
 
       void Promise.all([
         detectHeadPoseOnVideo(videoEl, cssW, cssH, isMirrored, timestampMs),
@@ -490,6 +542,13 @@ export const SmartMirrorScreen: React.FC = () => {
             missedFrames = 0;
             const smoothed = poseSmootherRef.current.update(rawPose, timestampMs);
             trackedPoseRef.current = smoothed;
+            trackingInputRef.current = {
+              pose: smoothed,
+              facialTransformationMatrix: rawPose.facialTransformationMatrix ?? null,
+              isMirrored,
+              verticalAnchor: 'center',
+              timestampMs,
+            };
             const targetVis = rawPose.confidence;
             overlayVisibilityRef.current = Math.min(
               targetVis,
@@ -497,7 +556,7 @@ export const SmartMirrorScreen: React.FC = () => {
             );
             setFaceLocked((prev) => (prev ? prev : true));
 
-            if (frameIndex % 6 === 1) {
+            if (!is3DMode && frameIndex % 6 === 1) {
               const sample = sampleCameraProfile(videoEl, smoothed, isMirrored, 'center');
               cameraProfileRef.current = blendCameraProfiles(cameraProfileRef.current, sample, 0.28);
             }
@@ -507,38 +566,47 @@ export const SmartMirrorScreen: React.FC = () => {
             if (missedFrames > 5) {
               poseSmootherRef.current.reset();
               trackedPoseRef.current = null;
+              trackingInputRef.current = {
+                pose: null,
+                facialTransformationMatrix: null,
+                isMirrored,
+                verticalAnchor: 'center',
+                timestampMs,
+              };
               overlayVisibilityRef.current = 0;
               setFaceLocked((prev) => (prev ? false : prev));
             }
           }
 
-          // Paint the EXACT synced frame (untouched video + cylindrical hair + occlusion) atomically
-          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-          renderRealisticMirrorFrame(ctx, {
-            source: videoEl,
-            drawBase: true,
-            destWidth: cssW,
-            destHeight: cssH,
-            isMirrored,
-            verticalAnchor: 'center',
-            hairCanvas: asset.canvas,
-            metrics: asset.metrics,
-            styleId: styleIdRef.current,
-            pose: autoTrackRef.current ? trackedPoseRef.current : null,
-            hairMask: autoTrackRef.current ? hairMaskRef.current : null,
-            cameraProfile: cameraProfileRef.current,
-            offsetXPercent: transformRef.current.x,
-            offsetYPercent: transformRef.current.y,
-            userScale: transformRef.current.scale,
-            opacity: transformRef.current.opacity,
-            overlayVisibility: autoTrackRef.current ? overlayVisibilityRef.current : 1,
-            allowManualStatic: !autoTrackRef.current,
-            isLiveWebcam: true,
-            showAfter: compareRef.current === 'after',
-            nowMs: timestampMs,
-            fallbackWidthPercent: asset.fallbackWidthPercent,
-            fallbackCenterYPercent: asset.fallbackCenterYPercent,
-          });
+          // Paint the EXACT synced frame in 2D mode (3D mode renders continuously via WebGL SmartMirror3D)
+          if (!is3DMode && ctx && asset) {
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            renderRealisticMirrorFrame(ctx, {
+              source: videoEl,
+              drawBase: true,
+              destWidth: cssW,
+              destHeight: cssH,
+              isMirrored,
+              verticalAnchor: 'center',
+              hairCanvas: asset.canvas,
+              metrics: asset.metrics,
+              styleId: styleIdRef.current,
+              pose: autoTrackRef.current ? trackedPoseRef.current : null,
+              hairMask: autoTrackRef.current ? hairMaskRef.current : null,
+              cameraProfile: cameraProfileRef.current,
+              offsetXPercent: transformRef.current.x,
+              offsetYPercent: transformRef.current.y,
+              userScale: transformRef.current.scale,
+              opacity: transformRef.current.opacity,
+              overlayVisibility: autoTrackRef.current ? overlayVisibilityRef.current : 1,
+              allowManualStatic: !autoTrackRef.current,
+              isLiveWebcam: true,
+              showAfter: compareRef.current === 'after',
+              nowMs: timestampMs,
+              fallbackWidthPercent: asset.fallbackWidthPercent,
+              fallbackCenterYPercent: asset.fallbackCenterYPercent,
+            });
+          }
         })
         .finally(() => {
           processingFrame = false;
@@ -594,6 +662,17 @@ export const SmartMirrorScreen: React.FC = () => {
   };
 
   const handleDownloadComposite = async () => {
+    if (engineMode === '3d-foundation') {
+      const snapshot3D = mirror3DRef.current?.captureFrameDataUrl();
+      if (snapshot3D) {
+        const link = document.createElement('a');
+        link.href = snapshot3D;
+        link.download = `pronto-${activeStyle.id}-3d.jpg`;
+        link.click();
+      }
+      return;
+    }
+
     const canvas = document.createElement('canvas');
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
@@ -816,8 +895,8 @@ export const SmartMirrorScreen: React.FC = () => {
               />
             )}
 
-            {/* Synced Single-Canvas Composite (draws video/photo + old-hair removal + new haircut atomically) */}
-            {isUserPortraitActive && (
+            {/* Synced 2D Legacy Canvas OR Independent Three.js 3D Mirror Foundation */}
+            {isUserPortraitActive && engineMode === '2d-legacy' && (
               <canvas
                 ref={mirrorCanvasRef}
                 onPointerDown={handleCanvasPointerDown}
@@ -827,6 +906,22 @@ export const SmartMirrorScreen: React.FC = () => {
                 className={`absolute inset-0 w-full h-full touch-none select-none z-10 ${
                   compareState === 'after' ? 'cursor-grab active:cursor-grabbing' : ''
                 }`}
+              />
+            )}
+
+            {isUserPortraitActive && engineMode === '3d-foundation' && (
+              <SmartMirror3D
+                ref={mirror3DRef}
+                videoRef={videoRef}
+                uploadedImgRef={uploadedImgRef}
+                trackingInputRef={trackingInputRef}
+                isMirrored={isLiveVideoVisible && facingMode === 'user'}
+                verticalAnchor={isLiveVideoVisible ? 'center' : 'top'}
+                selectedStyleId={activeStyle.id}
+                hairColorId={activeColor.id}
+                compareState={compareState}
+                autoTrackEnabled={autoTrackEnabled}
+                onWebGLUnavailable={() => setEngineMode('2d-legacy')}
               />
             )}
 
@@ -998,14 +1093,43 @@ export const SmartMirrorScreen: React.FC = () => {
                   </span>
                 </button>
 
-                <button
-                  type="button"
-                  onClick={() => setOverlayTransform(DEFAULT_OVERLAY_TRANSFORM)}
-                  className="inline-flex items-center gap-1 font-label text-label-sm text-light-on-surface-variant hover:text-light-primary transition-colors shrink-0 cursor-pointer"
-                >
-                  <RotateCcw className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
-                  <span>{isAr ? 'إعادة ضبط' : 'Reset'}</span>
-                </button>
+                <div className="flex items-center gap-3">
+                  {canUse3DEngine && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setEngineMode((prev) =>
+                          prev === '3d-foundation' ? '2d-legacy' : '3d-foundation'
+                        )
+                      }
+                      className={`min-h-[38px] px-3 py-1.5 rounded-md border font-label text-label-sm font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
+                        engineMode === '3d-foundation'
+                          ? 'bg-light-primary text-light-on-primary border-light-primary'
+                          : 'bg-light-surface-container-low text-light-on-surface border-light-outline-variant hover:border-light-primary'
+                      }`}
+                    >
+                      <Box className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                      <span>
+                        {engineMode === '3d-foundation'
+                          ? isAr
+                            ? 'المحرك 3D (تجريبي)'
+                            : '3D Engine (Beta)'
+                          : isAr
+                            ? 'تفعيل 3D'
+                            : 'Try 3D'}
+                      </span>
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() => setOverlayTransform(DEFAULT_OVERLAY_TRANSFORM)}
+                    className="inline-flex items-center gap-1 font-label text-label-sm text-light-on-surface-variant hover:text-light-primary transition-colors shrink-0 cursor-pointer"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
+                    <span>{isAr ? 'إعادة ضبط' : 'Reset'}</span>
+                  </button>
+                </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

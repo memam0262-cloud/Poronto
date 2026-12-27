@@ -73,6 +73,12 @@ export interface HeadPose {
   chin: Point2D;
   /** True if 3D pose incorporated a sign-verified transformation matrix */
   hasMatrixPose: boolean;
+  /** Raw cloned 16-float 4x4 MediaPipe facial transformation matrix (when available) */
+  facialTransformationMatrix?: Float32Array | null;
+  /** Underlying video/image pixel width used for landmark projection */
+  sourceWidth?: number;
+  /** Underlying video/image pixel height used for landmark projection */
+  sourceHeight?: number;
 }
 
 const LOCAL_WASM_PATH = '/mediapipe/wasm';
@@ -500,6 +506,11 @@ export function computeHeadPoseFromLandmarks(
 
   const confidence = clamp01(sizeConf * yawConf * pitchConf * boundsConf * anatomyConf);
 
+  const clonedMatrix =
+    transformationMatrix && transformationMatrix.length >= 16
+      ? Float32Array.from(Array.prototype.slice.call(transformationMatrix, 0, 16))
+      : null;
+
   return {
     anchorX: foreheadTop.x,
     anchorY: foreheadTop.y,
@@ -524,6 +535,9 @@ export function computeHeadPoseFromLandmarks(
     glabella,
     chin,
     hasMatrixPose: usedMatrix,
+    facialTransformationMatrix: clonedMatrix,
+    sourceWidth,
+    sourceHeight,
   };
 }
 
@@ -678,6 +692,9 @@ export class HeadPoseSmoother {
         y: this.chinY.filter(raw.chin.y, timestampMs),
       },
       hasMatrixPose: raw.hasMatrixPose,
+      facialTransformationMatrix: raw.facialTransformationMatrix ?? null,
+      sourceWidth: raw.sourceWidth,
+      sourceHeight: raw.sourceHeight,
     };
   }
 }
