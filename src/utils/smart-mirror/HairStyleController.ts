@@ -35,6 +35,8 @@ export interface HairDebugTelemetry {
 export interface HairStyleControllerOptions {
   /** Existing hairMountSlot inside SmartMirror3D's tracked cranial rig */
   hairMountSlot: THREE.Group;
+  /** Existing WebGLRenderer owned by SmartMirror3D (used for anisotropy & future transcoder extensibility) */
+  renderer?: THREE.WebGLRenderer | null;
   initialStyleId?: HairStyle3DId;
   initialColorId?: string;
   debug?: boolean;
@@ -185,7 +187,10 @@ export class HairStyleController {
     this.debugVisible = Boolean(options.debug);
     this.onTelemetryChange = options.onTelemetryChange;
 
-    this.assetLoader = new HairAssetLoader(2);
+    this.assetLoader = new HairAssetLoader({
+      maxCachedAssets: 2,
+      renderer: options.renderer ?? null,
+    });
     this.materialFactory = new HairMaterialFactory();
 
     this.hairTransformGroup = new THREE.Group();
@@ -249,19 +254,26 @@ export class HairStyleController {
         return;
       }
 
+      // Bind materials BEFORE detaching outgoing hairstyle so a malformed authored GLB never breaks the active scene
+      const isAuthoredAsset =
+        loaded.isAuthoredAsset || styleDef.assetTier === 'production-artist-glb';
+      const nextMaterials = this.materialFactory.applyMaterialsToHairScene(
+        loaded.scene,
+        styleDef.id,
+        styleDef.material,
+        this.colorId,
+        {
+          isAuthoredAsset,
+          maxAnisotropy: this.assetLoader.getMaxTextureAnisotropy(),
+        }
+      );
+
       // Detach outgoing hairstyle cleanly (remains in 2-slot LRU or evicted safely by loader)
       if (this.activeAsset && this.activeAsset.scene.parent === this.hairTransformGroup) {
         this.hairTransformGroup.remove(this.activeAsset.scene);
       }
 
-      // Bind pooled PBR hair materials matching style & active hair color
-      this.activeMaterials = this.materialFactory.applyMaterialsToHairScene(
-        loaded.scene,
-        styleDef.id,
-        styleDef.material,
-        this.colorId
-      );
-
+      this.activeMaterials = nextMaterials;
       this.activeAsset = loaded;
       this.activeStyleId = styleDef.id;
       this.hairTransformGroup.add(loaded.scene);
@@ -294,11 +306,17 @@ export class HairStyleController {
     this.colorId = colorId;
     if (this.activeAsset && this.activeStyleId) {
       const styleDef = getHairStyle3DById(this.activeStyleId);
+      const isAuthoredAsset =
+        this.activeAsset.isAuthoredAsset || styleDef.assetTier === 'production-artist-glb';
       this.activeMaterials = this.materialFactory.applyMaterialsToHairScene(
         this.activeAsset.scene,
         styleDef.id,
         styleDef.material,
-        this.colorId
+        this.colorId,
+        {
+          isAuthoredAsset,
+          maxAnisotropy: this.assetLoader.getMaxTextureAnisotropy(),
+        }
       );
       this.emitTelemetry();
     }
@@ -364,6 +382,8 @@ export class HairStyleController {
 
     if (shouldShow) {
       const isFading = effectiveOpacity < 0.985;
+      const isLowFadeFading =
+        trackingFadeOpacity * this.styleTransitionAlpha < 0.985 || this.blendOpacity < 0.94;
       for (let i = 0; i < this.activeMaterials.length; i++) {
         const mat = this.activeMaterials[i];
         const zone = mat.userData.hairZone as string | undefined;
@@ -371,11 +391,26 @@ export class HairStyleController {
           typeof mat.userData.baseOpacity === 'number' ? mat.userData.baseOpacity : 1.0;
 
         mat.opacity = effectiveOpacity * baseOpacity;
-        const alwaysTransparent = zone === 'fade' || zone === 'shadow' || zone === 'cardFeather';
+        const alwaysTransparent =
+          zone === 'fade' ||
+          zone === 'shadow' ||
+          zone === 'cardFeather' ||
+          zone === 'cardSoft' ||
+          zone === 'authoredCardFeather' ||
+          zone === 'authoredCardSoft';
         if (!alwaysTransparent) {
-          const wantTransparent = isFading;
-          if (mat.transparent !== wantTransparent) {
+          const isAuthoredOpaque = zone === 'authoredCardCore' || zone === 'authoredVolume';
+          const wantTransparent =
+            isAuthoredOpaque || (this.activeStyleId === 'low-fade' && zone === 'card')
+              ? isLowFadeFading
+              : isFading;
+          const wantDepthWrite =
+            isAuthoredOpaque || (this.activeStyleId === 'low-fade' && zone === 'card')
+              ? !wantTransparent
+              : mat.depthWrite;
+          if (mat.transparent !== wantTransparent || mat.depthWrite !== wantDepthWrite) {
             mat.transparent = wantTransparent;
+            mat.depthWrite = wantDepthWrite;
             mat.needsUpdate = true;
           }
         }

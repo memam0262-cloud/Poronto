@@ -208,20 +208,20 @@ export const LOW_FADE_SCALP_FIT_PARAMS: Readonly<ScalpFitParameters> = {
   edgeSafetyClearance: 0.0022,
   rootNormalBlend: 0.94,
   tipNormalBlend: 0.62,
-  frontHairlinePhi: 0.945,
+  frontHairlinePhi: 0.855,
   widowsPeakAmp: 0.012,
-  templeRecessRad: 0.046,
-  templePointPhi: 1.05,
+  templeRecessRad: 0.048,
+  templePointPhi: 1.04,
   templeTransitionAzimuthRad: [0.56, 1.04],
-  sideburnPhi: 1.44,
-  earArchPhi: 1.39,
+  sideburnPhi: 1.56,
+  earArchPhi: 1.38,
   behindEarPhi: 1.80,
   napePhi: 1.94,
   fadeStartRatio: 0.66,
   frontFadeStartRatio: 0.90,
   frontUnderlayInsetRad: 0.012,
-  upperSideBandPhiRatio: [0.40, 0.84],
-  hairlineMinY: 0.340,
+  upperSideBandPhiRatio: [0.40, 0.86],
+  hairlineMinY: 0.382,
 };
 
 export const LOW_FADE_CALIBRATION_PROFILE: HairFitCalibrationProfile = {
@@ -229,7 +229,7 @@ export const LOW_FADE_CALIBRATION_PROFILE: HairFitCalibrationProfile = {
   rotationDeg: [0, 0, 0],
   scale: [1.0, 1.0, 1.0],
   scalpCrownTarget: [0, 0.672, -0.06],
-  foreheadAnchor: [0, 0.37, 0.42],
+  foreheadAnchor: [0, 0.43, 0.39],
   scalpFit: LOW_FADE_SCALP_FIT_PARAMS,
 };
 

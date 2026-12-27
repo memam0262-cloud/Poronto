@@ -541,18 +541,26 @@ export const SmartMirrorScreen: React.FC = () => {
         return;
       }
 
-      lastVideoTime = videoEl.currentTime;
+      const frameVideoTime = videoEl.currentTime;
+      lastVideoTime = frameVideoTime;
       processingFrame = true;
       frameIndex += 1;
       const timestampMs = performance.now();
 
-      // Adaptive hair segmentation runs in 2D mode; skipped in Phase 1 3D mode to keep iOS/iPad fast
+      // Adaptive hair segmentation runs in 2D mode; skipped in 3D mode to keep iOS/iPad fast
       const shouldSegment = !is3DMode && (frameIndex % segCadence === 1 || !hairMaskRef.current);
 
-      void Promise.all([
-        detectHeadPoseOnVideo(videoEl, cssW, cssH, isMirrored, timestampMs),
-        shouldSegment ? segmentHairOnVideo(videoEl, timestampMs) : Promise.resolve(hairMaskRef.current),
-      ])
+      const trackingPromise: Promise<[HeadPose | null, HairSegmentationMask | null]> = shouldSegment
+        ? Promise.all([
+            detectHeadPoseOnVideo(videoEl, cssW, cssH, isMirrored, timestampMs),
+            segmentHairOnVideo(videoEl, timestampMs),
+          ])
+        : detectHeadPoseOnVideo(videoEl, cssW, cssH, isMirrored, timestampMs).then((pose) => [
+            pose,
+            hairMaskRef.current,
+          ]);
+
+      void trackingPromise
         .then(([rawPose, mask]) => {
           if (cancelled) return;
 
@@ -569,17 +577,33 @@ export const SmartMirrorScreen: React.FC = () => {
             hairMaskRef.current = mask;
           }
 
+          const liveIs3D = engineModeRef.current === '3d-foundation';
+
           if (rawPose && rawPose.confidence >= 0.45) {
             missedFrames = 0;
-            const smoothed = poseSmootherRef.current.update(rawPose, timestampMs);
-            trackedPoseRef.current = smoothed;
-            trackingInputRef.current = {
-              pose: smoothed,
-              facialTransformationMatrix: rawPose.facialTransformationMatrix ?? null,
-              isMirrored,
-              verticalAnchor: 'center',
-              timestampMs,
-            };
+            if (liveIs3D) {
+              // In 3D mode, headPoseBridge performs velocity-adaptive smoothing on position,
+              // quaternion, and scale together. Passing rawPose avoids double-smoothing lag
+              // and eliminates rotation/position shear against the raw 4x4 transformation matrix.
+              trackedPoseRef.current = rawPose;
+              trackingInputRef.current = {
+                pose: rawPose,
+                facialTransformationMatrix: rawPose.facialTransformationMatrix ?? null,
+                isMirrored,
+                verticalAnchor: 'center',
+                timestampMs,
+              };
+            } else {
+              const smoothed = poseSmootherRef.current.update(rawPose, timestampMs);
+              trackedPoseRef.current = smoothed;
+              trackingInputRef.current = {
+                pose: smoothed,
+                facialTransformationMatrix: rawPose.facialTransformationMatrix ?? null,
+                isMirrored,
+                verticalAnchor: 'center',
+                timestampMs,
+              };
+            }
 
             // Accumulate front-aligned frames for flicker-free anatomical face-shape estimation
             const measurement = rawPose.faceShapeMeasurement;
@@ -602,14 +626,33 @@ export const SmartMirrorScreen: React.FC = () => {
             );
             setFaceLocked((prev) => (prev ? prev : true));
 
-            if (!is3DMode && frameIndex % 6 === 1) {
-              const sample = sampleCameraProfile(videoEl, smoothed, isMirrored, 'center');
+            if (!liveIs3D && frameIndex % 6 === 1 && trackedPoseRef.current) {
+              const sample = sampleCameraProfile(videoEl, trackedPoseRef.current, isMirrored, 'center');
               cameraProfileRef.current = blendCameraProfiles(cameraProfileRef.current, sample, 0.28);
             }
           } else {
             missedFrames += 1;
             overlayVisibilityRef.current = Math.max(0, overlayVisibilityRef.current - 0.3);
-            if (missedFrames > 5) {
+            if (liveIs3D) {
+              // Forward low-confidence poses immediately (head turned beyond safe MediaPipe yaw/pitch)
+              // and cap null-detection hold to 1 frame so headPoseBridge fades out cleanly instead of
+              // freezing the 3D hair in mid-air for 5+ frames.
+              if (rawPose || missedFrames > 1) {
+                trackedPoseRef.current = null;
+                trackingInputRef.current = {
+                  pose: rawPose,
+                  facialTransformationMatrix: rawPose?.facialTransformationMatrix ?? null,
+                  isMirrored,
+                  verticalAnchor: 'center',
+                  timestampMs,
+                };
+                if (missedFrames > 5) {
+                  poseSmootherRef.current.reset();
+                  overlayVisibilityRef.current = 0;
+                  setFaceLocked((prev) => (prev ? false : prev));
+                }
+              }
+            } else if (missedFrames > 5) {
               poseSmootherRef.current.reset();
               trackedPoseRef.current = null;
               trackingInputRef.current = {
@@ -622,6 +665,10 @@ export const SmartMirrorScreen: React.FC = () => {
               overlayVisibilityRef.current = 0;
               setFaceLocked((prev) => (prev ? false : prev));
             }
+          }
+
+          if (liveIs3D) {
+            mirror3DRef.current?.syncRenderedVideoFrame(frameVideoTime);
           }
 
           // Paint the EXACT synced frame in 2D mode (3D mode renders continuously via WebGL SmartMirror3D)

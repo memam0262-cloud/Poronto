@@ -682,7 +682,7 @@ function buildCrownRegion(sampler: StrictHeadScalpSampler, rng: () => number): M
         (0.82 + ridgeTaper * 0.18);
       const width = THREE.MathUtils.lerp(0.026, 0.038, 0.25 + rng() * 0.65);
 
-      const topVol = (0.024 + frontWeight * 0.011 + rng() * 0.008) * ridgeTaper;
+      const topVol = (0.036 + frontWeight * 0.015 + rng() * 0.010) * ridgeTaper;
       const flowDir = computeCrownFlowDir(phi, theta, cfg, (rng() - 0.5) * 0.42);
 
       addArchedHairCard(acc, sampler, {
@@ -727,7 +727,7 @@ function buildCrownRegion(sampler: StrictHeadScalpSampler, rng: () => number): M
       const len = THREE.MathUtils.lerp(0.088, 0.134, 0.30 + rng() * 0.65) * (0.86 + frontWeight * 0.15);
       const width = THREE.MathUtils.lerp(0.020, 0.030, rng());
 
-      const topVol = (0.029 + frontWeight * 0.012 + rng() * 0.008) * ridgeTaper;
+      const topVol = (0.044 + frontWeight * 0.016 + rng() * 0.011) * ridgeTaper;
       const flowDir = computeCrownFlowDir(phi, theta, cfg, (rng() - 0.5) * 0.54);
 
       addArchedHairCard(acc, sampler, {
@@ -823,6 +823,7 @@ function buildFrontHairlineRegion(
         tipAlpha: row.alpha * 0.68 * alphaScale,
         hueShift: (rng() - 0.5) * 0.045,
         rejectBelowBrow: true,
+        clampMinY: LOW_FADE_SCALP_FIT_PARAMS.hairlineMinY,
       });
     }
   }
@@ -845,13 +846,15 @@ function buildSideFadeRegion(
 
   const tiers = [
     // Tier 1: Parietal ridge blend (#3 guard) — sleek slender locks
-    { ratioMin: 0.40, ratioMax: 0.52, count: 124, len: 0.078, width: 0.018, lift: 0.0155, bright: 0.88, alpha: 0.80 },
+    { ratioMin: 0.40, ratioMax: 0.52, count: 124, len: 0.078, width: 0.018, lift: 0.0165, bright: 0.88, alpha: 0.82 },
     // Tier 2: Upper side taper (#2 guard) — closely fitted directional strands
-    { ratioMin: 0.49, ratioMax: 0.61, count: 136, len: 0.066, width: 0.0155, lift: 0.0102, bright: 0.87, alpha: 0.62 },
+    { ratioMin: 0.49, ratioMax: 0.61, count: 136, len: 0.066, width: 0.0155, lift: 0.0106, bright: 0.87, alpha: 0.64 },
     // Tier 3: Mid-low taper (#1.5 guard) — fine feathered wisps melting into underlay
-    { ratioMin: 0.57, ratioMax: 0.69, count: 130, len: 0.054, width: 0.013, lift: 0.0062, bright: 0.86, alpha: 0.40 },
-    // Tier 4: Transition feather (#1 guard) — ultra-soft handoff to stippled skin fade
-    { ratioMin: 0.65, ratioMax: 0.75, count: 96, len: 0.042, width: 0.011, lift: 0.0036, bright: 0.85, alpha: 0.20 },
+    { ratioMin: 0.57, ratioMax: 0.70, count: 130, len: 0.054, width: 0.013, lift: 0.0064, bright: 0.86, alpha: 0.44 },
+    // Tier 4: Low taper (#1 guard) — close micro-strands approaching ear arch
+    { ratioMin: 0.66, ratioMax: 0.78, count: 110, len: 0.040, width: 0.0108, lift: 0.0038, bright: 0.85, alpha: 0.26 },
+    // Tier 5: Skin-fade bridge (#0.5 guard) — ultra-short directional fade wisps down to ear arch
+    { ratioMin: 0.74, ratioMax: 0.86, count: 92, len: 0.028, width: 0.0092, lift: 0.0026, bright: 0.85, alpha: 0.16 },
   ];
 
   const thetaMin = 0.58;
@@ -917,22 +920,23 @@ function buildSideburnsRegion(
   const cfg = LOW_FADE_REGIONS.sideburns;
 
   for (const sideSign of [1, -1] as const) {
-    const totalPerSide = Math.round(84 * cfg.density);
+    const totalPerSide = Math.round(108 * cfg.density);
     for (let i = 0; i < totalPerSide; i++) {
       const uStrat = (i + rng()) / totalPerSide;
-      const tDown = Math.pow(uStrat, 1.10);
-      const phi = THREE.MathUtils.lerp(0.86, 1.24, tDown);
+      const tDown = Math.pow(uStrat, 1.05);
+      // Descend from temple point (phi 0.92, Y ~ 0.37) cleanly anterior to ear pinna (phi 1.54, Y ~ 0.07)
+      const phi = THREE.MathUtils.lerp(0.92, 1.54, tDown);
 
       const centerAbsT = THREE.MathUtils.lerp(1.06, 1.18, tDown);
-      const halfSpanT = THREE.MathUtils.lerp(0.15, 0.042, Math.pow(tDown, 0.85));
+      const halfSpanT = THREE.MathUtils.lerp(0.14, 0.040, Math.pow(tDown, 0.85));
       const absT = centerAbsT + (rng() - 0.5) * 2 * halfSpanT;
       const theta = sideSign * absT;
 
-      const len = THREE.MathUtils.lerp(0.052, 0.030, tDown) * (0.86 + rng() * 0.28);
-      const width = THREE.MathUtils.lerp(0.014, 0.0085, tDown) * (0.84 + rng() * 0.30);
-      const lift = THREE.MathUtils.lerp(0.0056, 0.0024, tDown);
+      const len = THREE.MathUtils.lerp(0.048, 0.024, tDown) * (0.86 + rng() * 0.28);
+      const width = THREE.MathUtils.lerp(0.0135, 0.0082, tDown) * (0.84 + rng() * 0.30);
+      const lift = THREE.MathUtils.lerp(0.0054, 0.0024, tDown);
 
-      const baseAlpha = THREE.MathUtils.lerp(0.58, 0.10, Math.pow(tDown, 0.88));
+      const baseAlpha = THREE.MathUtils.lerp(0.62, 0.14, Math.pow(tDown, 0.88));
 
       const flowDir = new THREE.Vector3(
         sideSign * -0.04,
@@ -958,7 +962,7 @@ function buildSideburnsRegion(
         tipAlpha: baseAlpha * 0.52,
         hueShift: (rng() - 0.5) * 0.03,
         rejectInsideEar: true,
-        clampMinZ: 0.046,
+        clampMinZ: 0.052,
       });
     }
   }
@@ -975,13 +979,15 @@ function buildBackRegion(sampler: StrictHeadScalpSampler, rng: () => number): Me
 
   const tiers = [
     // Tier 1: Crown-occiput bridge (#3 guard)
-    { ratioMin: 0.38, ratioMax: 0.50, count: 148, len: 0.082, width: 0.0185, lift: 0.018, bright: 0.88, alpha: 0.80 },
+    { ratioMin: 0.38, ratioMax: 0.50, count: 148, len: 0.082, width: 0.0185, lift: 0.019, bright: 0.88, alpha: 0.82 },
     // Tier 2: Upper occiput (#2 guard)
-    { ratioMin: 0.47, ratioMax: 0.59, count: 156, len: 0.068, width: 0.016, lift: 0.0115, bright: 0.87, alpha: 0.60 },
+    { ratioMin: 0.47, ratioMax: 0.59, count: 156, len: 0.068, width: 0.016, lift: 0.012, bright: 0.87, alpha: 0.62 },
     // Tier 3: Mid occiput taper (#1.5 guard)
-    { ratioMin: 0.55, ratioMax: 0.66, count: 144, len: 0.054, width: 0.0135, lift: 0.0068, bright: 0.86, alpha: 0.38 },
-    // Tier 4: Low occiput feather (#1 guard melting seamlessly into stippled nape underlay)
-    { ratioMin: 0.63, ratioMax: 0.73, count: 108, len: 0.042, width: 0.011, lift: 0.0038, bright: 0.85, alpha: 0.18 },
+    { ratioMin: 0.55, ratioMax: 0.67, count: 144, len: 0.054, width: 0.0135, lift: 0.0068, bright: 0.86, alpha: 0.42 },
+    // Tier 4: Low occiput taper (#1 guard)
+    { ratioMin: 0.64, ratioMax: 0.76, count: 122, len: 0.040, width: 0.011, lift: 0.0038, bright: 0.85, alpha: 0.24 },
+    // Tier 5: Lower nape bridge (#0.5 guard melting into stippled nape underlay)
+    { ratioMin: 0.73, ratioMax: 0.85, count: 100, len: 0.029, width: 0.0095, lift: 0.0026, bright: 0.85, alpha: 0.15 },
   ];
 
   const halfSpan = Math.PI - 1.70;

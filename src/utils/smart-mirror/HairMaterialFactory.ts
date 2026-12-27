@@ -6,7 +6,245 @@ import {
   type LowFadeRegionId,
 } from './HairFitCalibration';
 
-export type HairMaterialZone = 'card' | 'cardFeather' | 'cardSoft' | 'clump' | 'fade' | 'shadow';
+export type HairMaterialZone =
+  | 'card'
+  | 'cardFeather'
+  | 'cardSoft'
+  | 'clump'
+  | 'fade'
+  | 'shadow'
+  | 'authoredCardCore'
+  | 'authoredCardFeather'
+  | 'authoredCardSoft'
+  | 'authoredVolume';
+
+export type AuthoredHairRole = 'shadow' | 'scalp' | 'cardsCore' | 'cardsSoft' | 'volume';
+
+export interface HairMaterialApplyOptions {
+  /** Routes binding through the dedicated artist-authored PBR hair pipeline (never used by procedural proxies) */
+  isAuthoredAsset?: boolean;
+  /** Mobile-safe max texture anisotropy cap (1..4) from active WebGLRenderer */
+  maxAnisotropy?: number;
+}
+
+interface AuthoredMaterialSnapshot {
+  originalColorHex: number;
+  originalOpacity: number;
+  originalRoughness: number;
+  originalAlphaTest: number;
+  originalTransparent: boolean;
+  originalSide: THREE.Side;
+  originalEnvMapIntensity: number;
+  hasBaseColorMap: boolean;
+  hasRoughnessMap: boolean;
+  hasNormalMap: boolean;
+  hasAoMap: boolean;
+  preserveAlbedo: boolean;
+}
+
+interface AuthoredHairTint {
+  id: string;
+  /** Calibrated multiplier for mid-light neutral melanin albedo maps (prevents double-darkening) */
+  texturedTintHex: number;
+  /** Fallback diffuse hex when an authored material has no BaseColor texture */
+  untexturedHex: number;
+  sheenHex: number;
+  specularHex: number;
+}
+
+const AUTHORED_HAIR_TINTS: Record<string, AuthoredHairTint> = {
+  natural: {
+    id: 'natural',
+    texturedTintHex: 0x52463e,
+    untexturedHex: 0x201a16,
+    sheenHex: 0x5c4e43,
+    specularHex: 0x857568,
+  },
+  espresso: {
+    id: 'espresso',
+    texturedTintHex: 0x6f513d,
+    untexturedHex: 0x2e1f16,
+    sheenHex: 0x785640,
+    specularHex: 0x9c7b63,
+  },
+  ash: {
+    id: 'ash',
+    texturedTintHex: 0x7c746c,
+    untexturedHex: 0x3a3530,
+    sheenHex: 0x857c73,
+    specularHex: 0xa69d94,
+  },
+  chestnut: {
+    id: 'chestnut',
+    texturedTintHex: 0x9c6744,
+    untexturedHex: 0x52311d,
+    sheenHex: 0xa06b49,
+    specularHex: 0xbd8c68,
+  },
+  silver: {
+    id: 'silver',
+    texturedTintHex: 0xc8cdd4,
+    untexturedHex: 0x7d8187,
+    sheenHex: 0xd2d7de,
+    specularHex: 0xe3e8ee,
+  },
+};
+
+function resolveAuthoredHairTint(colorId: string): AuthoredHairTint {
+  if (colorId === 'natural-black') return AUTHORED_HAIR_TINTS.natural;
+  if (colorId === 'salt-pepper') return AUTHORED_HAIR_TINTS.silver;
+  return AUTHORED_HAIR_TINTS[colorId] ?? AUTHORED_HAIR_TINTS.natural;
+}
+
+const AUTHORED_SRGB_TEX_KEYS = ['map', 'emissiveMap', 'sheenColorMap', 'specularColorMap'] as const;
+const AUTHORED_LINEAR_TEX_KEYS = [
+  'normalMap',
+  'roughnessMap',
+  'metalnessMap',
+  'aoMap',
+  'alphaMap',
+  'bumpMap',
+  'displacementMap',
+  'sheenRoughnessMap',
+  'specularIntensityMap',
+  'anisotropyMap',
+] as const;
+
+function hasAnyAuthoredPbrTexture(material: THREE.Material | undefined | null): boolean {
+  if (!material || material.name.startsWith('PRONTO_Hair_')) return false;
+  const rec = material as unknown as Record<string, unknown>;
+  for (let i = 0; i < AUTHORED_SRGB_TEX_KEYS.length; i++) {
+    if (rec[AUTHORED_SRGB_TEX_KEYS[i]] instanceof THREE.Texture) return true;
+  }
+  for (let i = 0; i < AUTHORED_LINEAR_TEX_KEYS.length; i++) {
+    if (rec[AUTHORED_LINEAR_TEX_KEYS[i]] instanceof THREE.Texture) return true;
+  }
+  return false;
+}
+
+function captureAuthoredMaterialSnapshot(
+  mat: THREE.MeshStandardMaterial
+): AuthoredMaterialSnapshot {
+  const existing = mat.userData.__prontoAuthoredSnapshot as AuthoredMaterialSnapshot | undefined;
+  if (existing) {
+    return existing;
+  }
+
+  const snapshot: AuthoredMaterialSnapshot = {
+    originalColorHex: mat.color.getHex(),
+    originalOpacity: Number.isFinite(mat.opacity) ? mat.opacity : 1.0,
+    originalRoughness: Number.isFinite(mat.roughness) ? mat.roughness : 0.72,
+    originalAlphaTest: Number.isFinite(mat.alphaTest) ? mat.alphaTest : 0.0,
+    originalTransparent: Boolean(mat.transparent),
+    originalSide: mat.side,
+    originalEnvMapIntensity: Number.isFinite(mat.envMapIntensity) ? mat.envMapIntensity : 0.65,
+    hasBaseColorMap: Boolean(mat.map),
+    hasRoughnessMap: Boolean(mat.roughnessMap),
+    hasNormalMap: Boolean(mat.normalMap),
+    hasAoMap: Boolean(mat.aoMap),
+    preserveAlbedo: Boolean(mat.userData?.prontoPreserveAlbedo),
+  };
+
+  mat.userData.__prontoAuthoredSnapshot = snapshot;
+  return snapshot;
+}
+
+function configureAuthoredMaterialTextures(
+  mat: THREE.MeshStandardMaterial,
+  maxAnisotropy: number
+): void {
+  const safeAniso = Math.max(1, Math.min(4, Math.round(maxAnisotropy)));
+  const rec = mat as unknown as Record<string, unknown>;
+
+  for (let i = 0; i < AUTHORED_SRGB_TEX_KEYS.length; i++) {
+    const tex = rec[AUTHORED_SRGB_TEX_KEYS[i]];
+    if (tex instanceof THREE.Texture) {
+      if (tex.colorSpace !== THREE.SRGBColorSpace) {
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.needsUpdate = true;
+      }
+      if (tex.anisotropy < safeAniso) {
+        tex.anisotropy = safeAniso;
+        tex.needsUpdate = true;
+      }
+    }
+  }
+
+  for (let i = 0; i < AUTHORED_LINEAR_TEX_KEYS.length; i++) {
+    const tex = rec[AUTHORED_LINEAR_TEX_KEYS[i]];
+    if (tex instanceof THREE.Texture) {
+      if (tex.colorSpace !== THREE.NoColorSpace) {
+        tex.colorSpace = THREE.NoColorSpace;
+        tex.needsUpdate = true;
+      }
+      if (tex.anisotropy < safeAniso) {
+        tex.anisotropy = safeAniso;
+        tex.needsUpdate = true;
+      }
+    }
+  }
+}
+
+function resolveAuthoredHairRole(
+  node: THREE.Mesh,
+  mat: THREE.MeshStandardMaterial,
+  snapshot: AuthoredMaterialSnapshot
+): AuthoredHairRole {
+  const explicitRole =
+    (node.userData?.prontoHairRole as string | undefined) ??
+    (mat.userData?.prontoHairRole as string | undefined);
+  if (
+    explicitRole === 'shadow' ||
+    explicitRole === 'scalp' ||
+    explicitRole === 'cardsCore' ||
+    explicitRole === 'cardsSoft' ||
+    explicitRole === 'volume'
+  ) {
+    return explicitRole;
+  }
+
+  const lower = `${node.name} ${mat.name}`.toLowerCase();
+
+  if (lower.includes('contactshadow') || lower.includes('shadowskirt')) {
+    return 'shadow';
+  }
+
+  if (
+    lower.includes('scalpfade') ||
+    lower.includes('scalp_fade') ||
+    lower.includes('scalpunderlay') ||
+    lower.includes('underlay') ||
+    (lower.includes('scalp') && !lower.includes('card') && !lower.includes('wisp'))
+  ) {
+    return 'scalp';
+  }
+
+  if (lower.includes('wisp') || lower.includes('flyaway') || lower.includes('cardssoft') || lower.includes('cards_soft')) {
+    return 'cardsSoft';
+  }
+
+  const looksLikeCard =
+    lower.includes('card') ||
+    lower.includes('strand') ||
+    lower.includes('hairline') ||
+    lower.includes('sideburn') ||
+    lower.includes('lf_cards') ||
+    snapshot.originalAlphaTest > 0 ||
+    Boolean(mat.alphaMap);
+
+  if (looksLikeCard) {
+    if (snapshot.originalTransparent && snapshot.originalAlphaTest <= 0) {
+      return 'cardsSoft';
+    }
+    return 'cardsCore';
+  }
+
+  if (snapshot.originalTransparent) {
+    return 'scalp';
+  }
+
+  return 'volume';
+}
 
 function resolveLowFadeRegion(meshName: string): LowFadeRegionConfig | null {
   const lower = meshName.toLowerCase();
@@ -498,6 +736,7 @@ function applyHairCuticleShaderEnhancement(
  */
 export class HairMaterialFactory {
   private readonly materialPool = new Map<string, THREE.MeshPhysicalMaterial>();
+  private readonly disposedPlaceholders = new WeakSet<THREE.Material>();
   private shadowMaterial: THREE.MeshBasicMaterial | null = null;
   private atlas: SharedHairTextureAtlas | null = null;
   private disposed = false;
@@ -538,7 +777,7 @@ export class HairMaterialFactory {
     styleId: HairStyle3DId,
     preset: HairMaterialPreset,
     colorId: string,
-    zone: Exclude<HairMaterialZone, 'shadow'>,
+    zone: 'card' | 'cardFeather' | 'cardSoft' | 'clump' | 'fade',
     useVertexColors = true,
     regionConfig?: LowFadeRegionConfig | null
   ): THREE.MeshPhysicalMaterial {
@@ -616,7 +855,7 @@ export class HairMaterialFactory {
       opacity: effectiveOpacity,
       depthTest: true,
       depthWrite: !isTransparentPass,
-      side: isCardSoft ? THREE.FrontSide : isCardAny ? THREE.DoubleSide : THREE.FrontSide,
+      side: isCardAny ? THREE.DoubleSide : THREE.FrontSide,
       polygonOffset: isTransparentPass,
       polygonOffsetFactor: isFade ? -1 : isCardSoft ? -0.6 : isCardFeather ? -0.5 : 0,
       polygonOffsetUnits: isFade ? -1 : isCardSoft ? -0.6 : isCardFeather ? -0.5 : 0,
@@ -636,19 +875,19 @@ export class HairMaterialFactory {
   }
 
   /**
-   * Binds pooled photorealistic PBR hair materials onto every mesh layer of a loaded 3D hair GLB
-   * (`ContactShadow` -> 'shadow', `ScalpUnderlay` -> 'fade', `VolumeClumps` -> 'clump',
-   * `HairCardStrands` -> two-pass 'card' + 'cardFeather' sharing identical GPU geometry).
+   * Binds hair materials onto a loaded 3D hair GLB.
+   * Strictly isolated into two paths:
+   * 1) Dedicated Authored-Hair Path (`applyAuthoredHairMaterials`) when the GLB carries
+   *    artist-authored PBR textures or production asset metadata.
+   * 2) Existing Procedural Proxy Path (unchanged) for Textured Crop, Slick Back, and procedural proxies.
    */
   public applyMaterialsToHairScene(
     hairScene: THREE.Object3D,
     styleId: HairStyle3DId,
     preset: HairMaterialPreset,
-    colorId: string
+    colorId: string,
+    options?: HairMaterialApplyOptions
   ): THREE.Material[] {
-    const boundMaterials: THREE.Material[] = [];
-    const palette = resolveHairShadePalette(colorId);
-
     // Collect base meshes first so adding/updating paired feather-pass overlays never mutates traversal mid-loop
     const baseMeshes: THREE.Mesh[] = [];
     const existingFeatherMeshes = new Map<THREE.Mesh, THREE.Mesh>();
@@ -661,6 +900,24 @@ export class HairMaterialFactory {
       }
       baseMeshes.push(node);
     });
+
+    const detectedAuthoredMaps = baseMeshes.some((node) => {
+      const mats = Array.isArray(node.material) ? node.material : [node.material];
+      return mats.some((m) => hasAnyAuthoredPbrTexture(m));
+    });
+
+    if (options?.isAuthoredAsset || detectedAuthoredMaps) {
+      return this.applyAuthoredHairMaterials(
+        baseMeshes,
+        existingFeatherMeshes,
+        preset,
+        colorId,
+        options?.maxAnisotropy ?? 4
+      );
+    }
+
+    // --- Existing Procedural Proxy Path (strictly preserved for Textured Crop / Slick Back / proxies) ---
+    const boundMaterials: THREE.Material[] = [];
 
     for (const node of baseMeshes) {
       node.castShadow = false;
@@ -714,32 +971,7 @@ export class HairMaterialFactory {
       // 6 = soft alpha-blended fade/hairline/sideburn cards & crown feather pass
       node.renderOrder = isFade ? 3 : useSoftBlendedCards ? 6 : isCard ? 5 : 4;
 
-      const hasAuthoredAlbedoMap =
-        currentMat instanceof THREE.MeshStandardMaterial &&
-        Boolean(currentMat.map) &&
-        !currentMat.name.startsWith('PRONTO_Hair_');
-
-      if (hasAuthoredAlbedoMap && currentMat instanceof THREE.MeshStandardMaterial) {
-        currentMat.color.setHex(palette.baseHex).lerp(new THREE.Color(0xffffff), 0.58);
-        currentMat.roughness = THREE.MathUtils.clamp(preset.roughness, 0.35, 0.92);
-        currentMat.metalness = 0;
-        currentMat.side = isCard ? THREE.DoubleSide : currentMat.side;
-        if (isCard && currentMat.alphaTest <= 0) {
-          currentMat.alphaTest = 0.38;
-        }
-        currentMat.depthTest = true;
-        currentMat.depthWrite = !isFade;
-        currentMat.envMapIntensity = preset.envMapIntensity;
-        currentMat.userData.hairZone = isCard ? 'card' : isFade ? 'fade' : 'clump';
-        currentMat.userData.baseOpacity = 1.0;
-        currentMat.needsUpdate = true;
-        if (!boundMaterials.includes(currentMat)) {
-          boundMaterials.push(currentMat);
-        }
-        continue;
-      }
-
-      const zone: Exclude<HairMaterialZone, 'shadow'> = useSoftBlendedCards
+      const zone: 'card' | 'cardSoft' | 'fade' | 'clump' = useSoftBlendedCards
         ? 'cardSoft'
         : isCard
           ? 'card'
@@ -796,6 +1028,223 @@ export class HairMaterialFactory {
     return boundMaterials;
   }
 
+  /**
+   * Dedicated rendering pipeline for professionally authored artist GLB hair assets.
+   * - Preserves authored WebP/PNG PBR maps (BaseColor, Normal, Roughness/AO, Alpha).
+   * - Uses non-destructive initial snapshots so repeated color/style switches never drift.
+   * - Applies calibrated melanin tinting without double-darkening neutral albedo textures.
+   * - Configures two-pass alpha (`cardsCore` Z-writing mask + paired `cardsFeather` soft edge pass)
+   *   sharing GPU geometry and textures cleanly (zero duplicate texture allocations).
+   */
+  private applyAuthoredHairMaterials(
+    baseMeshes: THREE.Mesh[],
+    existingFeatherMeshes: Map<THREE.Mesh, THREE.Mesh>,
+    preset: HairMaterialPreset,
+    colorId: string,
+    maxAnisotropy: number
+  ): THREE.Material[] {
+    const boundMaterials: THREE.Material[] = [];
+    const tint = resolveAuthoredHairTint(colorId);
+    const configuredMaterials = new Set<THREE.Material>();
+
+    for (const node of baseMeshes) {
+      node.castShadow = false;
+      node.receiveShadow = false;
+      node.frustumCulled = true;
+
+      const rawMat = Array.isArray(node.material) ? node.material[0] : node.material;
+      if (!(rawMat instanceof THREE.MeshStandardMaterial)) {
+        if (rawMat) {
+          node.renderOrder = 4;
+          if (!boundMaterials.includes(rawMat)) {
+            boundMaterials.push(rawMat);
+          }
+        }
+        continue;
+      }
+
+      const snapshot = captureAuthoredMaterialSnapshot(rawMat);
+      const role = resolveAuthoredHairRole(node, rawMat, snapshot);
+
+      // Strict render order after HeadModel depth occluder (renderOrder = 1)
+      node.renderOrder =
+        role === 'shadow'
+          ? 2
+          : role === 'scalp'
+            ? 3
+            : role === 'volume'
+              ? 4
+              : role === 'cardsCore'
+                ? 5
+                : 6;
+
+      if (!configuredMaterials.has(rawMat)) {
+        configuredMaterials.add(rawMat);
+        configureAuthoredMaterialTextures(rawMat, maxAnisotropy);
+
+        rawMat.metalness = 0.0;
+        rawMat.depthTest = true;
+
+        if (role === 'shadow') {
+          rawMat.color.setHex(snapshot.originalColorHex);
+          rawMat.transparent = true;
+          rawMat.depthWrite = false;
+          rawMat.alphaTest = 0.0;
+          rawMat.side = THREE.FrontSide;
+          rawMat.polygonOffset = true;
+          rawMat.polygonOffsetFactor = -1;
+          rawMat.polygonOffsetUnits = -1;
+          rawMat.envMapIntensity = 0.0;
+          rawMat.userData.hairZone = 'shadow';
+          rawMat.userData.baseOpacity = snapshot.originalOpacity;
+        } else {
+          if (snapshot.preserveAlbedo) {
+            rawMat.color.setHex(snapshot.originalColorHex);
+          } else if (snapshot.hasBaseColorMap) {
+            rawMat.color.setHex(tint.texturedTintHex);
+          } else {
+            rawMat.color.setHex(tint.untexturedHex);
+          }
+
+          // Respect authored roughnessMap when present; otherwise clamp authored roughness safely
+          rawMat.roughness = snapshot.hasRoughnessMap
+            ? THREE.MathUtils.clamp(snapshot.originalRoughness, 0.5, 1.0)
+            : THREE.MathUtils.clamp(
+                snapshot.originalRoughness || preset.roughness,
+                0.42,
+                0.94
+              );
+
+          rawMat.envMapIntensity = THREE.MathUtils.clamp(
+            Math.min(snapshot.originalEnvMapIntensity, preset.envMapIntensity),
+            0.2,
+            0.75
+          );
+
+          if (rawMat instanceof THREE.MeshPhysicalMaterial) {
+            rawMat.clearcoat = Math.min(0.04, rawMat.clearcoat);
+            if (rawMat.sheen > 0) {
+              rawMat.sheenColor.setHex(tint.sheenHex);
+              rawMat.sheen = Math.min(0.38, rawMat.sheen);
+            }
+            if (rawMat.specularIntensity > 0) {
+              rawMat.specularColor.setHex(tint.specularHex);
+              rawMat.specularIntensity = Math.min(0.45, rawMat.specularIntensity);
+            }
+          }
+
+          if (role === 'scalp') {
+            rawMat.transparent = true;
+            rawMat.depthWrite = false;
+            rawMat.alphaTest = 0.0;
+            rawMat.side = THREE.FrontSide;
+            rawMat.polygonOffset = true;
+            rawMat.polygonOffsetFactor = -1;
+            rawMat.polygonOffsetUnits = -1;
+            rawMat.userData.hairZone = 'fade';
+            rawMat.userData.baseOpacity = snapshot.originalOpacity;
+          } else if (role === 'cardsCore') {
+            rawMat.transparent = false;
+            rawMat.depthWrite = true;
+            rawMat.alphaTest =
+              snapshot.originalAlphaTest > 0.05 ? snapshot.originalAlphaTest : 0.42;
+            rawMat.side = THREE.DoubleSide;
+            rawMat.polygonOffset = false;
+            rawMat.userData.hairZone = 'authoredCardCore';
+            rawMat.userData.baseOpacity = snapshot.originalOpacity;
+          } else if (role === 'cardsSoft') {
+            rawMat.transparent = true;
+            rawMat.depthWrite = false;
+            rawMat.alphaTest = 0.01;
+            rawMat.side = THREE.DoubleSide;
+            rawMat.polygonOffset = true;
+            rawMat.polygonOffsetFactor = -0.6;
+            rawMat.polygonOffsetUnits = -0.6;
+            rawMat.userData.hairZone = 'authoredCardSoft';
+            rawMat.userData.baseOpacity = snapshot.originalOpacity;
+          } else {
+            rawMat.transparent = false;
+            rawMat.depthWrite = true;
+            rawMat.alphaTest = snapshot.originalAlphaTest;
+            rawMat.side = snapshot.originalSide;
+            rawMat.userData.hairZone = 'authoredVolume';
+            rawMat.userData.baseOpacity = snapshot.originalOpacity;
+          }
+        }
+
+        rawMat.needsUpdate = true;
+      }
+
+      if (!boundMaterials.includes(rawMat)) {
+        boundMaterials.push(rawMat);
+      }
+
+      // Attach or sync paired soft-feather pass ONLY for alpha-tested Z-writing `cardsCore` meshes
+      if (role === 'cardsCore' && node.parent) {
+        let featherMat = rawMat.userData.__prontoAuthoredFeatherMat as
+          | THREE.MeshStandardMaterial
+          | undefined;
+
+        if (!featherMat) {
+          featherMat = rawMat.clone();
+          featherMat.name = `${rawMat.name || 'AuthoredHair'}__ProntoAuthoredFeather`;
+          featherMat.transparent = true;
+          featherMat.depthWrite = false;
+          featherMat.depthTest = true;
+          featherMat.alphaTest = 0.015;
+          featherMat.side = THREE.DoubleSide;
+          featherMat.polygonOffset = true;
+          featherMat.polygonOffsetFactor = -0.5;
+          featherMat.polygonOffsetUnits = -0.5;
+          featherMat.userData = {
+            ...featherMat.userData,
+            __prontoAuthoredFeatherClone: true,
+            hairZone: 'authoredCardFeather',
+            baseOpacity: snapshot.originalOpacity * 0.86,
+          };
+          // Keep weak pointer on source material so multiple meshes sharing one authored material reuse one feather clone
+          rawMat.userData.__prontoAuthoredFeatherMat = featherMat;
+        } else {
+          featherMat.color.copy(rawMat.color);
+          featherMat.roughness = rawMat.roughness;
+          featherMat.envMapIntensity = rawMat.envMapIntensity;
+          if (
+            featherMat instanceof THREE.MeshPhysicalMaterial &&
+            rawMat instanceof THREE.MeshPhysicalMaterial
+          ) {
+            featherMat.sheenColor.copy(rawMat.sheenColor);
+            featherMat.specularColor.copy(rawMat.specularColor);
+          }
+          featherMat.userData.baseOpacity = snapshot.originalOpacity * 0.86;
+        }
+        featherMat.needsUpdate = true;
+
+        let featherMesh = existingFeatherMeshes.get(node);
+        if (!featherMesh) {
+          featherMesh = new THREE.Mesh(node.geometry, featherMat);
+          featherMesh.name = `${node.name}_AuthoredFeatherPass`;
+          featherMesh.position.copy(node.position);
+          featherMesh.rotation.copy(node.rotation);
+          featherMesh.scale.copy(node.scale);
+          featherMesh.castShadow = false;
+          featherMesh.receiveShadow = false;
+          featherMesh.frustumCulled = true;
+          featherMesh.userData.__prontoFeatherPass = true;
+          featherMesh.userData.__prontoFeatherSource = node;
+          node.parent.add(featherMesh);
+        } else {
+          featherMesh.material = featherMat;
+        }
+        featherMesh.renderOrder = 6;
+        if (!boundMaterials.includes(featherMat)) {
+          boundMaterials.push(featherMat);
+        }
+      }
+    }
+
+    return boundMaterials;
+  }
+
   private disposeReplacedPlaceholderMaterials(
     node: THREE.Mesh,
     nextMaterial: THREE.Material
@@ -803,7 +1252,12 @@ export class HairMaterialFactory {
     if (!node.material || node.material === nextMaterial) return;
     const oldMats = Array.isArray(node.material) ? node.material : [node.material];
     for (const oldMat of oldMats) {
-      if (oldMat && !oldMat.name.startsWith('PRONTO_Hair_')) {
+      if (
+        oldMat &&
+        !oldMat.name.startsWith('PRONTO_Hair_') &&
+        !this.disposedPlaceholders.has(oldMat)
+      ) {
+        this.disposedPlaceholders.add(oldMat);
         oldMat.dispose();
       }
     }

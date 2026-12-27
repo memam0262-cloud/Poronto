@@ -81,6 +81,8 @@ export interface SmartMirror3DHandle {
   retryHairLoad: () => void;
   /** Read-only access to the latest 3D hair load & alignment telemetry */
   getHairTelemetry: () => HairDebugTelemetry | null;
+  /** Re-syncs the WebGL frame before browser paint if SmartMirror3D already drew this video frame with a stale pose */
+  syncRenderedVideoFrame: (videoTime: number) => void;
 }
 
 /**
@@ -109,6 +111,7 @@ export const SmartMirror3D = forwardRef<SmartMirror3DHandle, SmartMirror3DProps>
 
     // Runtime handles for imperative capture & diagnostics
     const renderOnceRef = useRef<(() => void) | null>(null);
+    const syncRenderedVideoFrameRef = useRef<((videoTime: number) => void) | null>(null);
     const canvasElRef = useRef<HTMLCanvasElement | null>(null);
     const anchorStateRef = useRef<FacialAnchor3DState | null>(null);
     const mountRigRef = useRef<SmartMirror3DMountRig | null>(null);
@@ -137,6 +140,9 @@ export const SmartMirror3D = forwardRef<SmartMirror3DHandle, SmartMirror3DProps>
           hairControllerRef.current?.retryLoad();
         },
         getHairTelemetry: () => hairControllerRef.current?.getTelemetry() ?? null,
+        syncRenderedVideoFrame: (videoTime: number) => {
+          syncRenderedVideoFrameRef.current?.(videoTime);
+        },
       }),
       []
     );
@@ -232,6 +238,7 @@ export const SmartMirror3D = forwardRef<SmartMirror3DHandle, SmartMirror3DProps>
       // Phase 3: Attach modular 3D HairStyleController directly to the existing hairMountSlot
       const hairController = new HairStyleController({
         hairMountSlot,
+        renderer,
         initialStyleId: propsRef.current.selectedHairStyleId ?? DEFAULT_HAIR_STYLE_3D_ID,
         initialColorId: propsRef.current.hairColorId,
         debug: Boolean(propsRef.current.debug),
@@ -273,6 +280,8 @@ export const SmartMirror3D = forwardRef<SmartMirror3DHandle, SmartMirror3DProps>
       }
 
       let lastTickMs = performance.now();
+      let lastRenderedVideoTime = -1;
+      let lastRenderedPoseTs = -1;
 
       const renderFrame = () => {
         if (disposed || contextLost) return;
@@ -282,10 +291,11 @@ export const SmartMirror3D = forwardRef<SmartMirror3DHandle, SmartMirror3DProps>
         lastTickMs = nowMs;
 
         const current = propsRef.current;
+        const activeVideoEl = current.videoRef.current;
 
         // 1. Update fullscreen CameraBackground from the existing shared video or uploaded image
         cameraBackground.syncSource({
-          videoEl: current.videoRef.current,
+          videoEl: activeVideoEl,
           imageEl: current.uploadedImgRef.current,
           viewportWidth,
           viewportHeight,
@@ -295,7 +305,7 @@ export const SmartMirror3D = forwardRef<SmartMirror3DHandle, SmartMirror3DProps>
 
         // 1b. Adapt 3D hair exposure, white balance, key-light direction & rim sheen to live room lighting
         const estLight = cameraLightingEstimator.update({
-          videoEl: current.videoRef.current,
+          videoEl: activeVideoEl,
           imageEl: current.uploadedImgRef.current,
           isMirrored: current.isMirrored,
           nowMs,
@@ -339,9 +349,21 @@ export const SmartMirror3D = forwardRef<SmartMirror3DHandle, SmartMirror3DProps>
         cameraBackground.render(renderer);
         renderer.clearDepth();
         renderer.render(foregroundScene, perspectiveCamera);
+
+        lastRenderedVideoTime =
+          activeVideoEl && activeVideoEl.readyState >= 2 ? activeVideoEl.currentTime : -1;
+        lastRenderedPoseTs = tracking ? tracking.timestampMs : -1;
       };
 
       renderOnceRef.current = renderFrame;
+      syncRenderedVideoFrameRef.current = (videoTime: number) => {
+        if (disposed || contextLost || pageHidden) return;
+        const latestPoseTs = propsRef.current.trackingInputRef.current?.timestampMs ?? -1;
+        // Re-render before browser paint ONLY if SmartMirror3D's rAF already painted this video frame with an older pose
+        if (lastRenderedVideoTime === videoTime && latestPoseTs !== lastRenderedPoseTs) {
+          renderFrame();
+        }
+      };
 
       const tick = () => {
         if (disposed) return;
@@ -394,6 +416,7 @@ export const SmartMirror3D = forwardRef<SmartMirror3DHandle, SmartMirror3DProps>
         frameHandle = null;
 
         renderOnceRef.current = null;
+        syncRenderedVideoFrameRef.current = null;
         canvasElRef.current = null;
         anchorStateRef.current = null;
         mountRigRef.current = null;
