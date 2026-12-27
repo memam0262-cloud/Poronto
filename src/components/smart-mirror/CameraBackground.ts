@@ -59,6 +59,9 @@ export class CameraBackgroundLayer {
   private readonly quad: THREE.Mesh;
 
   private boundVideoEl: HTMLVideoElement | null = null;
+  private boundVideoSrcObject: MediaProvider | null = null;
+  private boundVideoWidth = 0;
+  private boundVideoHeight = 0;
   private videoTexture: THREE.VideoTexture | null = null;
 
   private boundImageEl: HTMLImageElement | null = null;
@@ -99,6 +102,9 @@ export class CameraBackgroundLayer {
       this.videoTexture = null;
     }
     this.boundVideoEl = null;
+    this.boundVideoSrcObject = null;
+    this.boundVideoWidth = 0;
+    this.boundVideoHeight = 0;
   }
 
   private releaseImageTexture(): void {
@@ -144,7 +150,13 @@ export class CameraBackgroundLayer {
       videoEl.videoHeight > 0
     ) {
       this.releaseImageTexture();
-      if (this.boundVideoEl !== videoEl) {
+      const videoStreamChanged =
+        this.boundVideoEl !== videoEl ||
+        this.boundVideoSrcObject !== videoEl.srcObject ||
+        this.boundVideoWidth !== videoEl.videoWidth ||
+        this.boundVideoHeight !== videoEl.videoHeight;
+
+      if (videoStreamChanged) {
         this.releaseVideoTexture();
         const vTex = new THREE.VideoTexture(videoEl);
         vTex.colorSpace = THREE.SRGBColorSpace;
@@ -154,6 +166,9 @@ export class CameraBackgroundLayer {
         vTex.generateMipmaps = false;
         this.videoTexture = vTex;
         this.boundVideoEl = videoEl;
+        this.boundVideoSrcObject = videoEl.srcObject;
+        this.boundVideoWidth = videoEl.videoWidth;
+        this.boundVideoHeight = videoEl.videoHeight;
       }
       activeTexture = this.videoTexture;
       sourceWidth = videoEl.videoWidth;

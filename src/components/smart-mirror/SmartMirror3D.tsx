@@ -1,14 +1,16 @@
-import React, { forwardRef, useEffect, useImperativeHandle, useRef } from 'react';
+import React, { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import type { StyleId } from '../../types/pronto';
 import {
   createInitialFacialAnchorState,
+  fadeOutFacialAnchor,
   updateFacialAnchorFromTracking,
 } from '../../utils/smart-mirror/headPoseBridge';
 import type {
   FaceTrackingInput,
   FacialAnchor3DState,
+  HeadModelConfig,
   SmartMirror3DMountRig,
 } from '../../utils/smart-mirror/types';
 import {
@@ -20,6 +22,7 @@ import {
   scheduleNextMirrorFrame,
 } from '../../utils/smart-mirror/webglLifecycle';
 import { CameraBackgroundLayer } from './CameraBackground';
+import { HeadModel, type HeadModelController, type HeadModelStatus } from './HeadModel';
 
 export interface SmartMirror3DProps {
   /** Shared persistent HTMLVideoElement owned by SmartMirrorScreen (never opens a 2nd camera) */
@@ -32,34 +35,41 @@ export interface SmartMirror3DProps {
   isMirrored: boolean;
   /** CSS object-cover vertical alignment ('center' for live camera, 'top' for portraits) */
   verticalAnchor: 'center' | 'top';
-  /** Active style selection (wired for Phase 2 3D hair asset mounting) */
+  /** Active style selection (reserved for Phase 3 3D hair asset mounting) */
   selectedStyleId: StyleId;
-  /** Active hair shade ID (wired for Phase 2 PBR hair material tinting) */
+  /** Active hair shade ID (reserved for Phase 3 PBR hair material tinting) */
   hairColorId: string;
-  /** Before / After toggle ('before' hides 3D foreground mount rig while keeping raw camera) */
+  /** Before / After toggle ('before' smoothly fades out 3D head while keeping raw camera) */
   compareState: 'after' | 'before';
-  /** Whether MediaPipe auto-tracking drives the 3D facial anchor */
+  /** Whether MediaPipe auto-tracking drives the 3D head model */
   autoTrackEnabled: boolean;
+  /** Optional swappable 3D head GLB configuration (defaults to /models/head_proxy_v1.glb) */
+  headModelConfig?: HeadModelConfig;
+  /** Optional calibration Debug mode showing XYZ axes + forward head arrow (hidden from customers by default) */
+  debug?: boolean;
   /** Optional callback invoked if WebGL cannot be initialized on the current device */
   onWebGLUnavailable?: () => void;
+  /** Optional callback reporting 3D head GLB loading state */
+  onHeadModelStatusChange?: (status: HeadModelStatus) => void;
 }
 
 export interface SmartMirror3DHandle {
   /** Captures the current rendered WebGL mirror frame as a JPEG data URL */
   captureFrameDataUrl: () => string | null;
-  /** Read-only access to the live 3D head-anchor state for diagnostics/testing */
+  /** Read-only access to the live 3D head-tracking state for diagnostics/testing */
   getAnchorState: () => FacialAnchor3DState | null;
   /** Access to the 3D scene mount points reserved for subsequent 3D hair phases */
   getMountRig: () => SmartMirror3DMountRig | null;
 }
 
 /**
- * Independent Three.js 3D Smart Mirror foundation component (Phase 1):
+ * Independent Three.js 3D Smart Mirror engine (Phase 2 — 3D Head Tracking):
  * - Renders the live shared camera video (or uploaded photo) on a dedicated fullscreen
- *   CameraBackground pass with zero second getUserMedia() stream and exact object-cover crop.
- * - Maintains an isolated WebGL scene with RoomEnvironment PBR lighting and a MediaPipe-driven
- *   anterior facial anchor rig (ready for Phase 2 volumetric head proxy & true 3D hair assets).
- * - Does NOT fabricate fake 2D-as-3D hair meshes and releases all WebGL GPU resources on unmount.
+ *   CameraBackgroundLayer with zero second getUserMedia() stream and exact object-cover crop.
+ * - Mounts a swappable 3D human head GLB via HeadModel tracked continuously to MediaPipe's
+ *   4x4 facialTransformationMatrix and multi-landmark ear-axis cranial pivot.
+ * - Smoothly fades out the 3D head on face loss and disposes all WebGL GPU resources on unmount.
+ * - Does NOT add any 3D hairstyles in Phase 2 (hairMountSlot remains cleanly reserved).
  */
 export const SmartMirror3D = forwardRef<SmartMirror3DHandle, SmartMirror3DProps>(
   function SmartMirror3D(props, ref) {
@@ -68,6 +78,10 @@ export const SmartMirror3D = forwardRef<SmartMirror3DHandle, SmartMirror3DProps>
     // Keep latest React props in a mutable ref so UI updates never tear down the WebGL context
     const propsRef = useRef<SmartMirror3DProps>(props);
     propsRef.current = props;
+
+    // Populated once when the WebGL foreground scene initializes so <HeadModel /> attaches cleanly
+    const [facialAnchorGroupState, setFacialAnchorGroupState] = useState<THREE.Group | null>(null);
+    const headModelControllerRef = useRef<HeadModelController | null>(null);
 
     // Runtime handles for imperative capture & diagnostics
     const renderOnceRef = useRef<(() => void) | null>(null);
@@ -124,7 +138,7 @@ export const SmartMirror3D = forwardRef<SmartMirror3DHandle, SmartMirror3DProps>
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
       renderer.toneMappingExposure = 1.05;
       renderer.autoClear = false;
-      renderer.shadowMap.enabled = false; // Enabled in later phases only when 3D hair meshes exist
+      renderer.shadowMap.enabled = false;
 
       const domElement = renderer.domElement;
       domElement.style.width = '100%';
@@ -136,13 +150,13 @@ export const SmartMirror3D = forwardRef<SmartMirror3DHandle, SmartMirror3DProps>
       // Pass 1: Shared live camera / uploaded portrait background layer (no second camera!)
       const cameraBackground = new CameraBackgroundLayer();
 
-      // Pass 2: Independent 3D perspective scene for facial anchor & future volumetric 3D hair
+      // Pass 2: Independent 3D perspective scene for tracked 3D head model & future 3D hair
       const foregroundScene = new THREE.Scene();
       const perspectiveCamera = new THREE.PerspectiveCamera(45, 1, 0.05, 50);
       perspectiveCamera.position.set(0, 0, 0);
       perspectiveCamera.lookAt(0, 0, -1);
 
-      // Studio PBR environment reflections + balanced warm/cool rig ready for future 3D hair assets
+      // Studio PBR environment reflections + balanced 3-point lighting for 3D head legibility
       const pmremGenerator = new THREE.PMREMGenerator(renderer);
       const roomEnv = new RoomEnvironment();
       const envRenderTarget = pmremGenerator.fromScene(roomEnv, 0.04);
@@ -150,20 +164,20 @@ export const SmartMirror3D = forwardRef<SmartMirror3DHandle, SmartMirror3DProps>
       roomEnv.dispose();
       pmremGenerator.dispose();
 
-      const hemiLight = new THREE.HemisphereLight(0xeef5ff, 0x3b2f28, 0.85);
-      const keyLight = new THREE.DirectionalLight(0xfff5e8, 1.35);
+      const hemiLight = new THREE.HemisphereLight(0xeef5ff, 0x3b2f28, 0.9);
+      const keyLight = new THREE.DirectionalLight(0xfff5e8, 1.4);
       keyLight.position.set(1.6, 2.4, 2.6);
-      const rimLight = new THREE.DirectionalLight(0xdbe8ff, 0.45);
+      const rimLight = new THREE.DirectionalLight(0xdbe8ff, 0.55);
       rimLight.position.set(-1.8, 1.5, -1.8);
       foregroundScene.add(hemiLight, keyLight, rimLight);
 
-      // Modular 3D head-anchor hierarchy (empty hair slot in Phase 1 — zero fake 2D-as-3D hair)
+      // Modular 3D cranial head-tracking rig (hairMountSlot remains empty in Phase 2)
       const facialAnchorGroup = new THREE.Group();
-      facialAnchorGroup.name = 'pronto-anterior-facial-anchor';
+      facialAnchorGroup.name = 'pronto-cranial-head-anchor';
       facialAnchorGroup.visible = false;
 
       const estimatedCranialPivot = new THREE.Group();
-      estimatedCranialPivot.name = 'pronto-estimated-cranial-pivot-placeholder';
+      estimatedCranialPivot.name = 'pronto-cranial-pivot-slot';
 
       const hairMountSlot = new THREE.Group();
       hairMountSlot.name = 'pronto-3d-hair-mount-slot';
@@ -179,6 +193,7 @@ export const SmartMirror3D = forwardRef<SmartMirror3DHandle, SmartMirror3DProps>
         estimatedCranialPivot,
         hairMountSlot,
       };
+      setFacialAnchorGroupState(facialAnchorGroup);
 
       let viewportWidth = Math.max(1, Math.round(container.clientWidth));
       let viewportHeight = Math.max(1, Math.round(container.clientHeight));
@@ -226,7 +241,7 @@ export const SmartMirror3D = forwardRef<SmartMirror3DHandle, SmartMirror3DProps>
           verticalAnchor: current.verticalAnchor,
         });
 
-        // 2. Update anterior facial 3D anchor from MediaPipe HeadPose + 4x4 facial matrix
+        // 2. Update 3D cranial head tracking from MediaPipe facialTransformationMatrix + HeadPose
         const tracking = current.trackingInputRef.current;
         if (current.autoTrackEnabled && current.compareState === 'after' && tracking) {
           updateFacialAnchorFromTracking(
@@ -240,11 +255,13 @@ export const SmartMirror3D = forwardRef<SmartMirror3DHandle, SmartMirror3DProps>
             deltaSec
           );
         } else {
-          anchorState.active = false;
-          facialAnchorGroup.visible = false;
+          fadeOutFacialAnchor(facialAnchorGroup, anchorState, deltaSec, 0);
         }
 
-        // 3. Two-pass render: raw CameraBackground first -> clearDepth -> 3D foreground scene
+        // 3. Apply smooth fade-in / fade-out opacity to the loaded 3D head GLB
+        headModelControllerRef.current?.setFadeOpacity(anchorState.fadeOpacity);
+
+        // 4. Two-pass render: raw CameraBackground first -> clearDepth -> 3D foreground scene
         renderer.clear(true, true, true);
         cameraBackground.render(renderer);
         renderer.clearDepth();
@@ -306,12 +323,20 @@ export const SmartMirror3D = forwardRef<SmartMirror3DHandle, SmartMirror3DProps>
         canvasElRef.current = null;
         anchorStateRef.current = null;
         mountRigRef.current = null;
+        setFacialAnchorGroupState(null);
 
         resizeObserver?.disconnect();
         window.removeEventListener('orientationchange', syncViewportSize);
         document.removeEventListener('visibilitychange', handleVisibilityChange);
         domElement.removeEventListener('webglcontextlost', handleContextLost);
         domElement.removeEventListener('webglcontextrestored', handleContextRestored);
+
+        // Dispose HeadModel explicitly if still mounted before tearing down the scene
+        if (headModelControllerRef.current) {
+          facialAnchorGroup.remove(headModelControllerRef.current.rootGroup);
+          headModelControllerRef.current.dispose();
+          headModelControllerRef.current = null;
+        }
 
         cameraBackground.dispose();
         envRenderTarget.dispose();
@@ -329,8 +354,20 @@ export const SmartMirror3D = forwardRef<SmartMirror3DHandle, SmartMirror3DProps>
       <div
         ref={mountRef}
         data-smart-mirror-engine="3d-foundation"
+        data-smart-mirror-phase="2-head-tracking"
         className="absolute inset-0 w-full h-full z-10 select-none"
-      />
+      >
+        <HeadModel
+          parentGroup={facialAnchorGroupState}
+          modelUrl={props.headModelConfig?.modelUrl}
+          baseOpacity={props.headModelConfig?.baseOpacity}
+          scaleMultiplier={props.headModelConfig?.scaleMultiplier}
+          offsetLocal={props.headModelConfig?.offsetLocal}
+          debug={Boolean(props.debug)}
+          controllerRef={headModelControllerRef}
+          onStatusChange={props.onHeadModelStatusChange}
+        />
+      </div>
     );
   }
 );

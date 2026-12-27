@@ -53,6 +53,7 @@ import { SmartMirror3D, SmartMirror3DHandle } from '../smart-mirror';
 import {
   FaceTrackingInput,
   getInitialMirrorEngineMode,
+  isSmartMirror3DDebugEnabled,
   isSmartMirror3DFeatureEnabled,
   MirrorEngineMode,
 } from '../../utils/smart-mirror';
@@ -73,6 +74,7 @@ export const SmartMirrorScreen: React.FC = () => {
   const [saveFeedback, setSaveFeedback] = useState<string | null>(null);
 
   const canUse3DEngine = isSmartMirror3DFeatureEnabled();
+  const is3DDebugEnabled = isSmartMirror3DDebugEnabled();
   const [engineMode, setEngineMode] = useState<MirrorEngineMode>(() => getInitialMirrorEngineMode());
   const [hairColorId, setHairColorId] = useState<string>(HAIR_COLORS[0].id);
   const [autoTrackEnabled, setAutoTrackEnabled] = useState<boolean>(true);
@@ -921,6 +923,7 @@ export const SmartMirrorScreen: React.FC = () => {
                 hairColorId={activeColor.id}
                 compareState={compareState}
                 autoTrackEnabled={autoTrackEnabled}
+                debug={is3DDebugEnabled}
                 onWebGLUnavailable={() => setEngineMode('2d-legacy')}
               />
             )}
