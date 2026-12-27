@@ -1,5 +1,44 @@
 import * as THREE from 'three';
 
+export interface ScalpFitParameters {
+  /** Base normal offset [head-width units] seating hair roots flush onto CraniumFace */
+  rootNormalOffset: number;
+  /** Minimum per-vertex clearance outside CraniumFace & ears to prevent penetration */
+  edgeSafetyClearance: number;
+  /** Root-to-scalp normal transfer weight [0..1] at hair root (UV.y = 0) */
+  rootNormalBlend: number;
+  /** Shaft/tip-to-scalp normal blend weight [0..1] at hair tip (UV.y = 1) */
+  tipNormalBlend: number;
+  /** Frontal hairline polar angle from crown apex (+Y) toward forehead (+Z) */
+  frontHairlinePhi: number;
+  /** Subtle organic central peak amplitude (radians) */
+  widowsPeakAmp: number;
+  /** Natural temple corner recession (radians) */
+  templeRecessRad: number;
+  /** Soft temporal point polar angle (radians) */
+  templePointPhi: number;
+  /** Smooth azimuth transition window [startAbsTheta, endAbsTheta] across the temple corner */
+  templeTransitionAzimuthRad: [number, number];
+  /** Anterior sideburn polar angle clearing front of ear */
+  sideburnPhi: number;
+  /** Ear-arch polar angle curving cleanly above ear pinna */
+  earArchPhi: number;
+  /** Behind-ear wrap polar angle */
+  behindEarPhi: number;
+  /** Lower occiput / nape taper polar angle */
+  napePhi: number;
+  /** Progressive side/nape skin-fade start ratio [0..1] along scalp underlay */
+  fadeStartRatio: number;
+  /** Frontal hairline underlay fade start ratio [0..1] */
+  frontFadeStartRatio: number;
+  /** Frontal underlay inset (radians) behind hairline cards to prevent dark forehead band */
+  frontUnderlayInsetRad: number;
+  /** Upper-side shingle taper band ratio [start, end] handing off to lower skin fade */
+  upperSideBandPhiRatio: [number, number];
+  /** Minimum Y coordinate for frontal hairline tips (brow-ridge safety ceiling) */
+  hairlineMinY: number;
+}
+
 export interface HairFitCalibrationProfile {
   /** Local position offset [x, y, z] in normalized head-width units relative to hairMountSlot */
   offset: [number, number, number];
@@ -11,6 +50,55 @@ export interface HairFitCalibrationProfile {
   scalpCrownTarget: [number, number, number];
   /** Reference front hairline anchor on the tracked head model */
   foreheadAnchor: [number, number, number];
+  /** Optional parametric scalp-surface fit, temple transition, and root-normal specification */
+  scalpFit?: ScalpFitParameters;
+}
+
+/**
+ * Authoritative scalp-surface fitting, temple transition, and root-normal parameters
+ * for the Low Fade 3D asset (`public/models/hair/low_fade_proxy_v1.glb`) calibrated
+ * directly to `public/models/head_proxy_v1.glb`.
+ */
+export const LOW_FADE_SCALP_FIT_PARAMS: Readonly<ScalpFitParameters> = {
+  rootNormalOffset: 0.0022,
+  edgeSafetyClearance: 0.0018,
+  rootNormalBlend: 0.92,
+  tipNormalBlend: 0.42,
+  frontHairlinePhi: 0.90,
+  widowsPeakAmp: 0.010,
+  templeRecessRad: 0.068,
+  templePointPhi: 0.98,
+  templeTransitionAzimuthRad: [0.66, 1.16],
+  sideburnPhi: 1.48,
+  earArchPhi: 1.29,
+  behindEarPhi: 1.78,
+  napePhi: 1.92,
+  fadeStartRatio: 0.46,
+  frontFadeStartRatio: 0.88,
+  frontUnderlayInsetRad: 0.012,
+  upperSideBandPhiRatio: [0.36, 0.63],
+  hairlineMinY: 0.348,
+};
+
+export const LOW_FADE_CALIBRATION_PROFILE: HairFitCalibrationProfile = {
+  offset: [0, 0.0, 0.0],
+  rotationDeg: [0, 0, 0],
+  scale: [1.0, 1.0, 1.0],
+  scalpCrownTarget: [0, 0.672, -0.06],
+  foreheadAnchor: [0, 0.35, 0.43],
+  scalpFit: LOW_FADE_SCALP_FIT_PARAMS,
+};
+
+/**
+ * Evaluates a C1-smooth temple transition blend weight [0..1] from frontal coverage (0)
+ * to parietal/side fade coverage (1) across `templeTransitionAzimuthRad`.
+ */
+export function computeTempleTransitionWeight(
+  absThetaRad: number,
+  params: Pick<ScalpFitParameters, 'templeTransitionAzimuthRad'> = LOW_FADE_SCALP_FIT_PARAMS
+): number {
+  const [startRad, endRad] = params.templeTransitionAzimuthRad;
+  return THREE.MathUtils.smoothstep(absThetaRad, startRad, endRad);
 }
 
 export interface HairFitRuntimeOverride {
@@ -130,9 +218,9 @@ export function computeHairAlignmentMetrics(
   localBox.makeEmpty();
 
   hairContainer.updateMatrix();
-  const rootMatrix = hairContainer.matrix;
   const meshBox = new THREE.Box3();
   const childToSlot = new THREE.Matrix4();
+  const chain: THREE.Object3D[] = [];
 
   hairContainer.traverse((node) => {
     if (!(node instanceof THREE.Mesh) || !node.geometry) return;
@@ -141,12 +229,20 @@ export function computeHairAlignmentMetrics(
     }
     if (!node.geometry.boundingBox) return;
 
-    node.updateMatrix();
-    if (node === hairContainer) {
-      childToSlot.copy(rootMatrix);
-    } else {
-      childToSlot.multiplyMatrices(rootMatrix, node.matrix);
+    chain.length = 0;
+    let cursor: THREE.Object3D | null = node;
+    while (cursor) {
+      chain.push(cursor);
+      if (cursor === hairContainer) break;
+      cursor = cursor.parent;
     }
+
+    childToSlot.identity();
+    for (let i = chain.length - 1; i >= 0; i--) {
+      chain[i].updateMatrix();
+      childToSlot.multiply(chain[i].matrix);
+    }
+
     meshBox.copy(node.geometry.boundingBox).applyMatrix4(childToSlot);
     localBox.union(meshBox);
   });

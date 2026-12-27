@@ -363,8 +363,21 @@ export class HairStyleController {
     this.hairTransformGroup.visible = shouldShow;
 
     if (shouldShow) {
+      const isFading = effectiveOpacity < 0.985;
       for (let i = 0; i < this.activeMaterials.length; i++) {
-        this.activeMaterials[i].opacity = effectiveOpacity;
+        const mat = this.activeMaterials[i];
+        const zone = mat.userData.hairZone as string | undefined;
+        const baseOpacity =
+          typeof mat.userData.baseOpacity === 'number' ? mat.userData.baseOpacity : 1.0;
+
+        mat.opacity = effectiveOpacity * baseOpacity;
+        if (zone !== 'fade') {
+          const wantTransparent = isFading;
+          if (mat.transparent !== wantTransparent) {
+            mat.transparent = wantTransparent;
+            mat.needsUpdate = true;
+          }
+        }
       }
     }
 
