@@ -1,0 +1,6 @@
+{
+  "name": "PRONTO Barbershop",
+  "description": "Bilingual luxury barbershop booking experience with Smart Mirror previews, face-shape style suggestions, live appointment tracking, and an integrated owner operations dashboard.",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

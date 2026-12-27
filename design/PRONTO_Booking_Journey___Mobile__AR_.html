@@ -1,0 +1,307 @@
+<!DOCTYPE html><html lang="ar" dir="rtl"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PRONTO · برونتو — حجز موعد</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="75d05668b7bc59e0===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'accent': '#A58B6A',
+        'success': '#174C35',
+        'on-success': '#FFFFFF',
+        'success-container': '#EAF3ED',
+        'on-success-container': '#123D2B',
+        'warning': '#A58B6A',
+        'on-warning': '#292929',
+        'light-primary': '#123D2B',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#174C35',
+        'light-on-primary-container': '#FFFFFF',
+        'light-secondary': '#174C35',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#EAF3ED',
+        'light-on-secondary-container': '#123D2B',
+        'light-tertiary': '#A58B6A',
+        'light-on-tertiary': '#292929',
+        'light-tertiary-container': '#F7F6F0',
+        'light-on-tertiary-container': '#202B25',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#F7F6F0',
+        'light-on-background': '#202B25',
+        'light-surface': '#F7F6F0',
+        'light-surface-dim': '#EAE8DF',
+        'light-surface-bright': '#FFFFFF',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#FFFFFF',
+        'light-surface-container': '#FFFFFF',
+        'light-surface-container-high': '#EAF3ED',
+        'light-surface-container-highest': '#DCE8E0',
+        'light-on-surface': '#202B25',
+        'light-surface-variant': '#EAF3ED',
+        'light-on-surface-variant': '#4A5951',
+        'light-outline': '#6E8073',
+        'light-outline-variant': '#B5C6B8',
+        'light-inverse-surface': '#123D2B',
+        'light-inverse-on-surface': '#F7F6F0',
+        'light-inverse-primary': '#B5C6B8',
+        'dark-primary': '#B5C6B8',
+        'dark-on-primary': '#123D2B',
+        'dark-primary-container': '#174C35',
+        'dark-on-primary-container': '#EAF3ED',
+        'dark-secondary': '#A58B6A',
+        'dark-on-secondary': '#292929',
+        'dark-secondary-container': '#174C35',
+        'dark-on-secondary-container': '#EAF3ED',
+        'dark-tertiary': '#A58B6A',
+        'dark-on-tertiary': '#202B25',
+        'dark-tertiary-container': '#202B25',
+        'dark-on-tertiary-container': '#F7F6F0',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#123D2B',
+        'dark-on-background': '#F7F6F0',
+        'dark-surface': '#123D2B',
+        'dark-surface-dim': '#0E3022',
+        'dark-surface-bright': '#174C35',
+        'dark-surface-container-lowest': '#0E3022',
+        'dark-surface-container-low': '#154430',
+        'dark-surface-container': '#174C35',
+        'dark-surface-container-high': '#1E5B40',
+        'dark-surface-container-highest': '#266B4C',
+        'dark-on-surface': '#F7F6F0',
+        'dark-surface-variant': '#1E5B40',
+        'dark-on-surface-variant': '#B6C7B9',
+        'dark-outline': '#B5C6B8',
+        'dark-outline-variant': '#2E6F52',
+        'dark-inverse-surface': '#F7F6F0',
+        'dark-inverse-on-surface': '#202B25',
+        'dark-inverse-primary': '#123D2B',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '40px',
+        'page-margin': '20px',
+      },
+      fontFamily: {
+        'display': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'body': ['"IBM Plex Sans Arabic"', 'sans-serif'],
+        'label': ['"IBM Plex Sans Arabic"', 'sans-serif'],
+        'mono': ['"Red Hat Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['40px', { lineHeight: '48px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['30px', { lineHeight: '38px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['32px', { lineHeight: '40px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg-mobile': ['24px', { lineHeight: '32px', letterSpacing: '0px', fontWeight: '700' }],
+        'headline-md': ['20px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['17px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['15px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '500' }],
+        'mono-md': ['14px', { lineHeight: '20px', letterSpacing: '0.2px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '240ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Red+Hat+Mono:wght@500&amp;display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>[hidden] { display: none !important; }</style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body antialiased">
+  <div class="min-h-screen w-full max-w-md mx-auto overflow-x-hidden flex flex-col bg-light-surface">
+
+    <!-- Header -->
+    <header class="sticky top-0 z-30 bg-light-surface-container-low border-b border-light-outline-variant px-page-margin py-3 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5">
+        <a href="../pronto-editorial-ar-mobile/ProntoEditorialArMobile.html" aria-label="العودة" class="w-10 h-10 rounded-full bg-light-surface-container border border-light-outline-variant flex items-center justify-center text-light-primary">
+          <i data-lucide="arrow-right" class="w-5 h-5" stroke-width="1.75" aria-hidden="true"></i>
+        </a>
+        <h1 data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface">حجز موعد · PRONTO</h1>
+      </div>
+      <span id="m-pct" data-design-text-token="mono-md" class="font-mono text-mono-md text-light-primary tabular-nums">1/6</span>
+    </header>
+
+    <main class="flex-1 px-page-margin pt-gutter-lg pb-28 flex flex-col gap-gutter-lg">
+
+      <!-- 6-Step Progress -->
+      <div class="grid grid-cols-6 gap-1.5">
+        <div id="mp1" class="h-1.5 rounded-full bg-light-primary"></div>
+        <div id="mp2" class="h-1.5 rounded-full bg-light-surface-container-highest"></div>
+        <div id="mp3" class="h-1.5 rounded-full bg-light-surface-container-highest"></div>
+        <div id="mp4" class="h-1.5 rounded-full bg-light-surface-container-highest"></div>
+        <div id="mp5" class="h-1.5 rounded-full bg-light-surface-container-highest"></div>
+        <div id="mp6" class="h-1.5 rounded-full bg-light-surface-container-highest"></div>
+      </div>
+
+      <!-- Step 1: Branch -->
+      <section id="ms1" class="flex flex-col gap-3">
+        <h2 data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface">١. اختر الفرع</h2>
+        <button type="button" onclick="pickBranch(&#39;فرع الزمالك&#39;, this)" class="m-branch text-right rounded-xl bg-light-surface-container-high border border-light-primary p-4 flex flex-col gap-1">
+          <span data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface">فرع الزمالك (تجريبي)</span>
+          <span data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant">١٤ شارع البرازيل · مفتوح حتى ١١ م</span>
+        </button>
+        <button type="button" onclick="pickBranch(&#39;فرع القاهرة الجديدة&#39;, this)" class="m-branch text-right rounded-xl bg-light-surface-container border border-light-outline-variant p-4 flex flex-col gap-1">
+          <span data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface">فرع القاهرة الجديدة (تجريبي)</span>
+          <span data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant">شارع التسعين الشمالي · مفتوح حتى ١١ م</span>
+        </button>
+      </section>
+
+      <!-- Step 2: Services -->
+      <section id="ms2" hidden class="flex flex-col gap-3">
+        <h2 data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface">٢. اختر الخدمات</h2>
+        <label class="rounded-xl bg-light-surface-container-high border border-light-primary p-4 flex items-center justify-between">
+          <div class="flex items-center gap-3">
+            <input type="checkbox" checked data-price="350" onchange="calcM()" class="m-cb w-5 h-5 rounded text-light-primary">
+            <span data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface">قصة شعر وتدريج</span>
+          </div>
+          <span data-design-text-token="mono-md" class="font-mono text-mono-md text-light-primary">350 ج.م</span>
+        </label>
+        <label class="rounded-xl bg-light-surface-container border border-light-outline-variant p-4 flex items-center justify-between">
+          <div class="flex items-center gap-3">
+            <input type="checkbox" data-price="220" onchange="calcM()" class="m-cb w-5 h-5 rounded text-light-primary">
+            <span data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface">تحديد اللحية</span>
+          </div>
+          <span data-design-text-token="mono-md" class="font-mono text-mono-md text-light-primary">220 ج.م</span>
+        </label>
+        <label class="rounded-xl bg-light-surface-container border border-light-outline-variant p-4 flex items-center justify-between">
+          <div class="flex items-center gap-3">
+            <input type="checkbox" data-price="950" onchange="calcM()" class="m-cb w-5 h-5 rounded text-light-primary">
+            <span data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface">الباقة الملكية الكاملة</span>
+          </div>
+          <span data-design-text-token="mono-md" class="font-mono text-mono-md text-light-primary">950 ج.م</span>
+        </label>
+      </section>
+
+      <!-- Step 3: Barber -->
+      <section id="ms3" hidden class="flex flex-col gap-3">
+        <h2 data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface">٣. اختر الحلاق</h2>
+        <div class="grid grid-cols-3 gap-2">
+          <button type="button" class="rounded-xl bg-light-surface-container-high border border-light-primary p-3 flex flex-col items-center gap-2">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrC__JIcZFPJn3I0JeYpNmK6WQxpHP38Ws5my9MjGnUxCix__7HsHsenuaMAkLo-xeW9Szb7dujT29j9GAmLKHKOdy5-W3upsns7G4Ncriaz-0dmNoLmTqboeAppDc-cJWda5EqSwRR_Cz8EIIfxSt99zcWh4BlMXBttNuhpx3GDycmCKNg6gjfD1QSoABDmsRVo-6vsrRob0DkL6tvKhzmI-WERJTzvA2J1tYfs7tOOs_wAliH3RQ" alt="طارق" class="w-14 h-14 rounded-full object-cover" data-stitch-original-src="4ac83c91fad66877===../../images/barber_tariq.jpg">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm">طارق</span>
+          </button>
+          <button type="button" class="rounded-xl bg-light-surface-container border border-light-outline-variant p-3 flex flex-col items-center gap-2">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrCtdXLjTXmmhzPp2mTODzSv6uZF1r-ayiRO6KwRSwFbBrl0bUM0vKfHMt0muVywetoO9t9OU6nWeAV-D874oH0ydQBlOlspP-liKiBMLeO-jCK_WrvcPnMZT5nrDz_VEnBdNs-nHxXNrkXluyHcoGMPVv6UbC7-U9TWZ8jAj2_OasoC4rQ5y9gfUGWUYewNY1ImVxpcDJyTmQ0zVlEbiUBkwgevxxPCA7Hw8-UqlMu39sA3j5HI9g" alt="كريم" class="w-14 h-14 rounded-full object-cover" data-stitch-original-src="08316ce22f394786===../../images/barber_karim.jpg">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm">كريم</span>
+          </button>
+          <button type="button" class="rounded-xl bg-light-surface-container border border-light-outline-variant p-3 flex flex-col items-center gap-2">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrAmNW9T_Ws7DMbX06iSjsnt7saZ0bwwm3206RbEf0RBtOb7CAB0V9IFf4L5H9T9JweTDatpI8kNdLCugbHbFoxWNZEjUY7P4AfXi2wy-X5RZTAjBY1Pukxue3YuyQwRcwCW3t69jhDMmvPrnoNvylUqT8oe2YqQna5UUD7inDEuaGdHH70ETeFekrTVmpX_GMdW6q1cGMgz9bva6Ulbz0TPH0s1ZjFv-824dJSEE-i4IW4tidUg" alt="زيد" class="w-14 h-14 rounded-full object-cover" data-stitch-original-src="4026b1865b9db625===../../images/barber_zaid.jpg">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm">زيد</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- Step 4: Date -->
+      <section id="ms4" hidden class="flex flex-col gap-3">
+        <h2 data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface">٤. اختر التاريخ</h2>
+        <div class="grid grid-cols-3 gap-2">
+          <button type="button" class="rounded-xl bg-light-surface-container-high border border-light-primary p-3 text-center font-title text-title-md">اليوم ٢٥</button>
+          <button type="button" class="rounded-xl bg-light-surface-container border border-light-outline-variant p-3 text-center font-title text-title-md">غداً ٢٦</button>
+          <button type="button" class="rounded-xl bg-light-surface-container border border-light-outline-variant p-3 text-center font-title text-title-md">الأحد ٢٧</button>
+        </div>
+      </section>
+
+      <!-- Step 5: Time -->
+      <section id="ms5" hidden class="flex flex-col gap-3">
+        <h2 data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface">٥. اختر الوقت المتاح</h2>
+        <div class="grid grid-cols-3 gap-2">
+          <button type="button" class="min-h-[44px] rounded-md bg-light-surface-container-high border border-light-primary font-mono text-mono-md text-light-primary">04:30 م</button>
+          <button type="button" class="min-h-[44px] rounded-md bg-light-surface-container border border-light-outline-variant font-mono text-mono-md">06:00 م</button>
+          <button type="button" class="min-h-[44px] rounded-md bg-light-surface-container border border-light-outline-variant font-mono text-mono-md">08:30 م</button>
+        </div>
+      </section>
+
+      <!-- Step 6: Confirm -->
+      <section id="ms6" hidden class="flex flex-col gap-4">
+        <h2 data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface">٦. تأكيد الموعد</h2>
+        <div class="rounded-xl bg-light-surface-container border border-light-outline-variant p-4 flex flex-col gap-2">
+          <span data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant">فرع الزمالك · طارق المنصور · اليوم 04:30 م</span>
+          <span id="m-final-total" data-design-text-token="title-md" class="font-title text-title-md text-light-primary">الإجمالي: 350 ج.م</span>
+        </div>
+        <input type="tel" dir="ltr" placeholder="+20 100 123 4567" class="w-full min-h-[48px] px-4 rounded-md bg-light-surface-container border border-light-outline-variant font-mono text-mono-md">
+        <div id="m-ok" hidden role="status" class="rounded-md bg-success-container text-on-success-container px-4 py-3 font-body text-body-md">تم تأكيد حجزك بنجاح!</div>
+      </section>
+
+    </main>
+
+    <!-- Sticky Bottom Bar -->
+    <div class="fixed bottom-0 inset-x-0 z-30 max-w-md mx-auto bg-light-surface-container-low border-t border-light-outline-variant px-page-margin py-3 flex items-center justify-between gap-3">
+      <div class="flex flex-col">
+        <span id="m-total" data-design-text-token="title-md" class="font-title text-title-md text-light-primary tabular-nums">350 ج.م</span>
+        <span id="m-branch-lbl" data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant">فرع الزمالك</span>
+      </div>
+      <button type="button" onclick="nextM()" id="m-next-btn" class="min-h-[48px] px-6 py-2.5 rounded-md bg-light-primary text-light-on-primary font-label text-label-lg">التالي</button>
+    </div>
+  </div>
+
+  <script>
+    let cur = 1;
+    function nextM() {
+      if (cur < 6) {
+        cur++;
+        [1, 2, 3, 4, 5, 6].forEach(i => {
+          document.getElementById('ms' + i).hidden = (i !== cur);
+          document.getElementById('mp' + i).className = i <= cur ? 'h-1.5 rounded-full bg-light-primary' : 'h-1.5 rounded-full bg-light-surface-container-highest';
+        });
+        document.getElementById('m-pct').textContent = cur + '/6';
+        if (cur === 6) document.getElementById('m-next-btn').textContent = 'تأكيد الحجز';
+      } else {
+        document.getElementById('m-ok').hidden = false;
+      }
+    }
+    function pickBranch(name, btn) {
+      document.querySelectorAll('.m-branch').forEach(b => b.className = 'm-branch text-right rounded-xl bg-light-surface-container border border-light-outline-variant p-4 flex flex-col gap-1');
+      btn.className = 'm-branch text-right rounded-xl bg-light-surface-container-high border border-light-primary p-4 flex flex-col gap-1';
+      document.getElementById('m-branch-lbl').textContent = name;
+    }
+    function calcM() {
+      let t = 0;
+      document.querySelectorAll('.m-cb:checked').forEach(c => t += Number(c.dataset.price));
+      document.getElementById('m-total').textContent = t + ' ج.م';
+      document.getElementById('m-final-total').textContent = 'الإجمالي: ' + t + ' ج.م';
+    }
+    lucide.createIcons();
+  </script>
+
+
+</body></html>

@@ -1,0 +1,307 @@
+<!DOCTYPE html><html lang="en" dir="ltr"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PRONTO — Smart Mirror</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="75d05668b7bc59e0===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'accent': '#A58B6A',
+        'success': '#174C35',
+        'on-success': '#FFFFFF',
+        'success-container': '#EAF3ED',
+        'on-success-container': '#123D2B',
+        'warning': '#A58B6A',
+        'on-warning': '#292929',
+        'light-primary': '#123D2B',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#174C35',
+        'light-on-primary-container': '#FFFFFF',
+        'light-secondary': '#174C35',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#EAF3ED',
+        'light-on-secondary-container': '#123D2B',
+        'light-tertiary': '#A58B6A',
+        'light-on-tertiary': '#292929',
+        'light-tertiary-container': '#F7F6F0',
+        'light-on-tertiary-container': '#202B25',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#F7F6F0',
+        'light-on-background': '#202B25',
+        'light-surface': '#F7F6F0',
+        'light-surface-dim': '#EAE8DF',
+        'light-surface-bright': '#FFFFFF',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#FFFFFF',
+        'light-surface-container': '#FFFFFF',
+        'light-surface-container-high': '#EAF3ED',
+        'light-surface-container-highest': '#DCE8E0',
+        'light-on-surface': '#202B25',
+        'light-surface-variant': '#EAF3ED',
+        'light-on-surface-variant': '#4A5951',
+        'light-outline': '#6E8073',
+        'light-outline-variant': '#B5C6B8',
+        'light-inverse-surface': '#123D2B',
+        'light-inverse-on-surface': '#F7F6F0',
+        'light-inverse-primary': '#B5C6B8',
+        'dark-primary': '#B5C6B8',
+        'dark-on-primary': '#123D2B',
+        'dark-primary-container': '#174C35',
+        'dark-on-primary-container': '#EAF3ED',
+        'dark-secondary': '#A58B6A',
+        'dark-on-secondary': '#292929',
+        'dark-secondary-container': '#174C35',
+        'dark-on-secondary-container': '#EAF3ED',
+        'dark-tertiary': '#A58B6A',
+        'dark-on-tertiary': '#202B25',
+        'dark-tertiary-container': '#202B25',
+        'dark-on-tertiary-container': '#F7F6F0',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#123D2B',
+        'dark-on-background': '#F7F6F0',
+        'dark-surface': '#123D2B',
+        'dark-surface-dim': '#0E3022',
+        'dark-surface-bright': '#174C35',
+        'dark-surface-container-lowest': '#0E3022',
+        'dark-surface-container-low': '#154430',
+        'dark-surface-container': '#174C35',
+        'dark-surface-container-high': '#1E5B40',
+        'dark-surface-container-highest': '#266B4C',
+        'dark-on-surface': '#F7F6F0',
+        'dark-surface-variant': '#1E5B40',
+        'dark-on-surface-variant': '#B6C7B9',
+        'dark-outline': '#B5C6B8',
+        'dark-outline-variant': '#2E6F52',
+        'dark-inverse-surface': '#F7F6F0',
+        'dark-inverse-on-surface': '#202B25',
+        'dark-inverse-primary': '#123D2B',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '40px',
+        'page-margin': '20px',
+      },
+      fontFamily: {
+        'display': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'body': ['"IBM Plex Sans Arabic"', 'sans-serif'],
+        'label': ['"IBM Plex Sans Arabic"', 'sans-serif'],
+        'mono': ['"Red Hat Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['40px', { lineHeight: '48px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['30px', { lineHeight: '38px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['32px', { lineHeight: '40px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg-mobile': ['24px', { lineHeight: '32px', letterSpacing: '0px', fontWeight: '700' }],
+        'headline-md': ['20px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['17px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['15px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '500' }],
+        'mono-md': ['14px', { lineHeight: '20px', letterSpacing: '0.2px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '240ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Red+Hat+Mono:wght@500&amp;display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>[hidden] { display: none !important; }</style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body antialiased">
+  <div class="min-h-screen w-full max-w-md mx-auto overflow-x-hidden flex flex-col bg-light-surface">
+
+    <!-- Shared Header -->
+    <header class="sticky top-0 z-30 bg-light-surface-container-low border-b border-light-outline-variant px-page-margin py-3 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5">
+        <a href="../en-home/HomeEn.html" aria-label="Back to Home" class="inline-flex items-center justify-center w-10 h-10 rounded-full bg-light-surface-container border border-light-outline-variant text-light-primary-container hover:border-light-primary transition-colors duration-state-change">
+          <i data-lucide="arrow-left" class="w-5 h-5" stroke-width="1.75" aria-hidden="true"></i>
+        </a>
+        <h1 data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface">Smart Mirror</h1>
+      </div>
+
+      <a href="../ar-smart-mirror/SmartMirrorAr.html" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-light-surface-container border border-light-outline-variant text-light-primary font-label text-label-sm hover:border-light-primary transition-colors duration-state-change">
+        <span data-design-text-token="label-sm">عربي / EN</span>
+      </a>
+    </header>
+
+    <main class="flex-1 px-page-margin pt-gutter-md pb-28 flex flex-col gap-gutter-lg">
+
+      <!-- Camera / Upload Mode Switch -->
+      <div class="grid grid-cols-2 gap-2 p-1 rounded-lg bg-light-surface-container border border-light-outline-variant">
+        <button type="button" id="mode-camera" onclick="setSourceMode(&#39;camera&#39;)" class="min-h-[44px] rounded-md bg-light-primary text-light-on-primary font-label text-label-lg flex items-center justify-center gap-2 transition-colors duration-state-change">
+          <i data-lucide="camera" class="w-4 h-4" stroke-width="1.75" aria-hidden="true"></i>
+          <span data-design-text-token="label-lg">Live Camera</span>
+        </button>
+        <button type="button" id="mode-upload" onclick="setSourceMode(&#39;upload&#39;)" class="min-h-[44px] rounded-md text-light-on-surface-variant font-label text-label-lg flex items-center justify-center gap-2 hover:text-light-on-surface transition-colors duration-state-change">
+          <i data-lucide="upload" class="w-4 h-4" stroke-width="1.75" aria-hidden="true"></i>
+          <span data-design-text-token="label-lg">Upload Photo</span>
+        </button>
+      </div>
+
+      <!-- Mirror Viewport -->
+      <section class="relative rounded-xl overflow-hidden border border-light-outline-variant bg-light-surface-container-lowest">
+        <img id="mirror-preview" src="https://lh3.googleusercontent.com/aida/ALJJyrAdBdtyHM4gKMuaug4SOqOrs3hagcDwkyPyvXF72OKCu-OajGJQtQ6JW_4x2DfnwjWUUaq0rtL-VgZNJE338BS23RArGPaO3UzhEgOSixbywcGQw6pRGKn0zEfaiy3zBZK64JQn_4f4bIYlHnjWvWLMpbFIytJVrI0qnbEDk1U0EhlMgsVcd9bRdG68d_l0eUV8EvAMe4LlxJ7DN9lSfYDzV-eERXTymfqXvUGal3EYb5_obR7-1ry4CwDH9A" alt="Haircut preview on face" class="w-full h-96 object-cover" data-stitch-original-src="844bb41c3580941c===../../images/mirror_after_fade.jpg">
+
+        <!-- Top Overlay: Selected Style & Before/After Toggle -->
+        <div class="absolute top-3 inset-x-3 flex items-center justify-between gap-2">
+          <span id="active-style-pill" class="px-3 py-1.5 rounded-full bg-light-surface-container-low border border-light-primary text-light-primary font-label text-label-sm">
+            <span data-design-text-token="label-sm">Textured Crop Fade</span>
+          </span>
+
+          <div class="inline-flex rounded-full bg-light-surface-container-low border border-light-outline-variant p-0.5">
+            <button type="button" id="btn-after" onclick="toggleCompare(&#39;after&#39;)" class="px-3 py-1 rounded-full bg-light-primary text-light-on-primary font-label text-label-sm">
+              <span data-design-text-token="label-sm">After</span>
+            </button>
+            <button type="button" id="btn-before" onclick="toggleCompare(&#39;before&#39;)" class="px-3 py-1 rounded-full text-light-on-surface-variant font-label text-label-sm">
+              <span data-design-text-token="label-sm">Before</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Horizontal Hairstyle List -->
+      <section class="flex flex-col gap-gutter-sm">
+        <div class="flex items-center justify-between">
+          <h2 data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface">Choose a style to preview</h2>
+          <a href="../en-style-suggestions/StyleSuggestionsEn.html" data-design-text-token="label-sm" class="font-label text-label-sm text-light-primary">By face shape</a>
+        </div>
+
+        <div class="flex gap-gutter-sm overflow-x-auto pb-2">
+          <button type="button" onclick="selectStyle(this, &#39;Textured Crop Fade&#39;)" class="style-card shrink-0 w-28 rounded-lg bg-light-surface-container-high border border-light-primary p-2 flex flex-col items-center gap-2 text-center">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrDAjccXvBfUZ9xY_3lvzGyVH4RuWwebg-dNc0pK1L2XHWJErXsEJ_upvr1UrCES9wJh3ny4pg70DDOcRrGbVb-Q_F7gppxAC61XXy_PRZclXgbLwxoqRZ_Ay0_MnsiZgme5IaR0hT6REeB4D_1cyH1DeaTf-CqOYe-Sct1qE8m01Q1-jJiKF8oENqF42gGLG1yxEw3wFANWebY9MCalIJsu8HGc8RdCS7E3ADp0SscTiJPdR9rjOop_m7fEglmm" alt="Textured Crop Fade" class="w-full h-20 object-cover rounded-md" data-stitch-original-src="94f928368400e7a8===../../images/style_textured_crop.jpg">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface">Textured Crop</span>
+          </button>
+
+          <button type="button" onclick="selectStyle(this, &#39;Classic Pompadour&#39;)" class="style-card shrink-0 w-28 rounded-lg bg-light-surface-container border border-light-outline-variant p-2 flex flex-col items-center gap-2 text-center">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrCbYOO5XHX3DIIbq87RAPjKUr8dHdWxH47yXJSh8zMYLPC6QpqDMyucL03tGgjV1Unbp-I-nrCMr1JCDIjnIlYVII0U-z13PRXNSH7ZpXVwUWCR4MiBqR8inYjO7lhxG4Nnuud-UsjkJG1Yu32rWq9zO6hIx9JVnl_rrHEaBpRdTvcMDA6LVrLrWUkHy4JSnkcxrKUKZxlkA8zkVctMlzeAy6QeCbZRf4z-igQZe1HIw2WHhqv84CtE0iieSh8Sd3UQAA" alt="Classic Pompadour" class="w-full h-20 object-cover rounded-md" data-stitch-original-src="9e203ea5a1d1925c===../../images/style_classic_pompadour.jpg">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface">Pompadour</span>
+          </button>
+
+          <button type="button" onclick="selectStyle(this, &#39;Buzz Cut Taper&#39;)" class="style-card shrink-0 w-28 rounded-lg bg-light-surface-container border border-light-outline-variant p-2 flex flex-col items-center gap-2 text-center">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrBQxmPPTBIo74pZW8FKfonzAfv2CURNCHOnSuNe6ljwBh3G8Uq9QIz3uPbqCY9AD8QW4HGjPdt7Yov0hZsY6nxPlZkZ7qsYoNqPfRd6BNUjy-V5av34POPKGhIT5sNkBVdjS24bN05Icv1Yus8VVW9-XsZ8KHHeb4pyFXjo1lBZL63EOj8gH9JdglqHbGmncGI7aHVzF_IPIPjghIvu3SgXaXwaJIs7pdVAv3ApXWBjZ8y0o5mHyHPWLOVm" alt="Buzz Cut Taper" class="w-full h-20 object-cover rounded-md" data-stitch-original-src="231b3a72522ac354===../../images/style_buzz_taper.jpg">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface">Buzz Taper</span>
+          </button>
+
+          <button type="button" onclick="selectStyle(this, &#39;Curly Top Fade&#39;)" class="style-card shrink-0 w-28 rounded-lg bg-light-surface-container border border-light-outline-variant p-2 flex flex-col items-center gap-2 text-center">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrDqgGP_dmfhSSTyOI_ptl0rmdwMVi0Su5a4FaKi3o9z0OGppWL7rAQ1YCWCML2P5RJ_MGNC-fO6HTQcjxZmdaud5AH8zJPjSYBcTcnl-ecwifofzy66A0b3U0WnXXJ2Vo29MPmTPb9GmnjhZ1iYgYswE9oi_CCx21LfuqkYRfn7gsqnlBgbh5HRhNm5_W626mt8FLFftuUnWi4nQlHQpCokG0EQOD2OI_QwtZDw-vUjrddtaQcqjExCxg" alt="Curly Top Fade" class="w-full h-20 object-cover rounded-md" data-stitch-original-src="7a3dc171e898bece===../../images/style_curly_top.jpg">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface">Curly Fade</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- Save & Book with Style Actions -->
+      <section class="flex flex-col gap-gutter-sm">
+        <div id="save-feedback" hidden role="status" class="rounded-md bg-success-container text-on-success-container px-4 py-3 flex items-center gap-2">
+          <i data-lucide="check-circle-2" class="w-5 h-5" stroke-width="1.75" aria-hidden="true"></i>
+          <span data-design-text-token="body-md" class="font-body text-body-md">Style saved to your favorites.</span>
+        </div>
+
+        <div class="grid grid-cols-2 gap-gutter-sm">
+          <button type="button" onclick="saveCurrentStyle()" data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" class="inline-flex items-center justify-center gap-2 min-h-[48px] px-4 py-3 rounded-md bg-light-surface-container text-light-primary border border-light-outline-variant font-label text-label-lg hover:border-light-primary transition-colors duration-state-change">
+            <i data-lucide="bookmark" class="w-5 h-5" stroke-width="1.75" aria-hidden="true"></i>
+            <span data-design-text-token="label-lg">Save style</span>
+          </button>
+          <a href="../en-booking/BookingEn.html" data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" class="inline-flex items-center justify-center gap-2 min-h-[48px] px-4 py-3 rounded-md bg-light-surface-container-high text-light-on-surface border border-light-primary font-label text-label-lg hover:bg-light-surface-bright transition-colors duration-state-change">
+            <i data-lucide="sparkles" class="w-5 h-5 text-light-primary-container" stroke-width="1.75" aria-hidden="true"></i>
+            <span data-design-text-token="label-lg">Book with style</span>
+          </a>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- Sticky Bottom CTA -->
+    <div class="fixed bottom-0 inset-x-0 z-30 max-w-md mx-auto bg-light-surface-container-low border-t border-light-outline-variant px-page-margin py-3">
+      <a href="../en-booking/BookingEn.html" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" class="w-full inline-flex items-center justify-center gap-2 min-h-[52px] px-6 py-3 rounded-md bg-light-primary text-light-on-primary font-label text-label-lg hover:bg-light-primary-container transition-colors duration-state-change">
+        <i data-lucide="calendar-check" class="w-5 h-5" stroke-width="1.75" aria-hidden="true"></i>
+        <span data-design-text-token="label-lg">Book now</span>
+      </a>
+    </div>
+
+  </div>
+
+  <script data-stitch-original-script="453505b484f95abd===../../images/mirror_before_natural.jpg|||844bb41c3580941c===../../images/mirror_after_fade.jpg">
+    lucide.createIcons();
+
+    function setSourceMode(mode) {
+      const cam = document.getElementById('mode-camera');
+      const upl = document.getElementById('mode-upload');
+      if (mode === 'camera') {
+        cam.className = 'min-h-[44px] rounded-md bg-light-primary text-light-on-primary font-label text-label-lg flex items-center justify-center gap-2 transition-colors duration-state-change';
+        upl.className = 'min-h-[44px] rounded-md text-light-on-surface-variant font-label text-label-lg flex items-center justify-center gap-2 hover:text-light-on-surface transition-colors duration-state-change';
+      } else {
+        upl.className = 'min-h-[44px] rounded-md bg-light-primary text-light-on-primary font-label text-label-lg flex items-center justify-center gap-2 transition-colors duration-state-change';
+        cam.className = 'min-h-[44px] rounded-md text-light-on-surface-variant font-label text-label-lg flex items-center justify-center gap-2 hover:text-light-on-surface transition-colors duration-state-change';
+      }
+    }
+
+    function toggleCompare(state) {
+      const img = document.getElementById('mirror-preview');
+      const btnAfter = document.getElementById('btn-after');
+      const btnBefore = document.getElementById('btn-before');
+      if (state === 'before') {
+        img.src = 'https://lh3.googleusercontent.com/aida/ALJJyrDN_-Zu39tBN7TuvCyzrkajSvZaKxk-PLkVmQfjc3TOAH4w22xlM8nP4_bg0jR-t2PgA7pPg8Hcme1CZfZ1n8kdbQjzyMeRT12eAmnv2T7lHDAQXZ1uZKRA4A_iLPh0OY1XkG1t1GwOR-PJfSMBVhIx4pKl2fNJUGgnrOBIwvfEr3sneBDu9bHJDRFeywqhXL_ouSBsxH_6SSjV7EOVQvgNXu2icNd0WPIkVov8dFTJfl4BNw0a61H3BPDdN5T5vw';
+        btnBefore.className = 'px-3 py-1 rounded-full bg-light-primary text-light-on-primary font-label text-label-sm';
+        btnAfter.className = 'px-3 py-1 rounded-full text-light-on-surface-variant font-label text-label-sm';
+      } else {
+        img.src = 'https://lh3.googleusercontent.com/aida/ALJJyrAdBdtyHM4gKMuaug4SOqOrs3hagcDwkyPyvXF72OKCu-OajGJQtQ6JW_4x2DfnwjWUUaq0rtL-VgZNJE338BS23RArGPaO3UzhEgOSixbywcGQw6pRGKn0zEfaiy3zBZK64JQn_4f4bIYlHnjWvWLMpbFIytJVrI0qnbEDk1U0EhlMgsVcd9bRdG68d_l0eUV8EvAMe4LlxJ7DN9lSfYDzV-eERXTymfqXvUGal3EYb5_obR7-1ry4CwDH9A';
+        btnAfter.className = 'px-3 py-1 rounded-full bg-light-primary text-light-on-primary font-label text-label-sm';
+        btnBefore.className = 'px-3 py-1 rounded-full text-light-on-surface-variant font-label text-label-sm';
+      }
+    }
+
+    function selectStyle(el, label) {
+      document.querySelectorAll('.style-card').forEach(c => {
+        c.className = 'style-card shrink-0 w-28 rounded-lg bg-light-surface-container border border-light-outline-variant p-2 flex flex-col items-center gap-2 text-center';
+      });
+      el.className = 'style-card shrink-0 w-28 rounded-lg bg-light-surface-container-high border border-light-primary p-2 flex flex-col items-center gap-2 text-center';
+      document.querySelector('#active-style-pill span').textContent = label;
+    }
+
+    function saveCurrentStyle() {
+      document.getElementById('save-feedback').hidden = false;
+    }
+  </script>
+
+
+</body></html>

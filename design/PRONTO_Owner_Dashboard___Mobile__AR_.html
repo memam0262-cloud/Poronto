@@ -1,0 +1,376 @@
+<!DOCTYPE html><html lang="ar" dir="rtl"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PRONTO · بوابة المالك — Mobile</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="75d05668b7bc59e0===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'accent': '#A58B6A',
+        'success': '#174C35',
+        'on-success': '#FFFFFF',
+        'success-container': '#EAF3ED',
+        'on-success-container': '#123D2B',
+        'warning': '#A58B6A',
+        'on-warning': '#292929',
+        'light-primary': '#123D2B',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#174C35',
+        'light-on-primary-container': '#FFFFFF',
+        'light-secondary': '#174C35',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#EAF3ED',
+        'light-on-secondary-container': '#123D2B',
+        'light-tertiary': '#A58B6A',
+        'light-on-tertiary': '#292929',
+        'light-tertiary-container': '#F7F6F0',
+        'light-on-tertiary-container': '#202B25',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#F7F6F0',
+        'light-on-background': '#202B25',
+        'light-surface': '#F7F6F0',
+        'light-surface-dim': '#EAE8DF',
+        'light-surface-bright': '#FFFFFF',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#FFFFFF',
+        'light-surface-container': '#FFFFFF',
+        'light-surface-container-high': '#EAF3ED',
+        'light-surface-container-highest': '#DCE8E0',
+        'light-on-surface': '#202B25',
+        'light-surface-variant': '#EAF3ED',
+        'light-on-surface-variant': '#4A5951',
+        'light-outline': '#6E8073',
+        'light-outline-variant': '#B5C6B8',
+        'light-inverse-surface': '#123D2B',
+        'light-inverse-on-surface': '#F7F6F0',
+        'light-inverse-primary': '#B5C6B8',
+        'dark-primary': '#B5C6B8',
+        'dark-on-primary': '#123D2B',
+        'dark-primary-container': '#174C35',
+        'dark-on-primary-container': '#EAF3ED',
+        'dark-secondary': '#A58B6A',
+        'dark-on-secondary': '#292929',
+        'dark-secondary-container': '#174C35',
+        'dark-on-secondary-container': '#EAF3ED',
+        'dark-tertiary': '#A58B6A',
+        'dark-on-tertiary': '#202B25',
+        'dark-tertiary-container': '#202B25',
+        'dark-on-tertiary-container': '#F7F6F0',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#123D2B',
+        'dark-on-background': '#F7F6F0',
+        'dark-surface': '#123D2B',
+        'dark-surface-dim': '#0E3022',
+        'dark-surface-bright': '#174C35',
+        'dark-surface-container-lowest': '#0E3022',
+        'dark-surface-container-low': '#154430',
+        'dark-surface-container': '#174C35',
+        'dark-surface-container-high': '#1E5B40',
+        'dark-surface-container-highest': '#266B4C',
+        'dark-on-surface': '#F7F6F0',
+        'dark-surface-variant': '#1E5B40',
+        'dark-on-surface-variant': '#B6C7B9',
+        'dark-outline': '#B5C6B8',
+        'dark-outline-variant': '#2E6F52',
+        'dark-inverse-surface': '#F7F6F0',
+        'dark-inverse-on-surface': '#202B25',
+        'dark-inverse-primary': '#123D2B',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '40px',
+        'page-margin': '20px',
+      },
+      fontFamily: {
+        'display': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'body': ['"IBM Plex Sans Arabic"', 'sans-serif'],
+        'label': ['"IBM Plex Sans Arabic"', 'sans-serif'],
+        'mono': ['"Red Hat Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['40px', { lineHeight: '48px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['30px', { lineHeight: '38px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['32px', { lineHeight: '40px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg-mobile': ['24px', { lineHeight: '32px', letterSpacing: '0px', fontWeight: '700' }],
+        'headline-md': ['20px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['17px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['15px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '500' }],
+        'mono-md': ['14px', { lineHeight: '20px', letterSpacing: '0.2px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '240ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Red+Hat+Mono:wght@500&amp;display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    [hidden] { display: none !important; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body antialiased">
+  <div class="min-h-screen w-full max-w-md mx-auto overflow-x-hidden flex flex-col bg-light-surface">
+
+    <!-- Mobile Owner Header -->
+    <header class="sticky top-0 z-40 bg-light-surface-container-low border-b border-light-outline-variant px-page-margin py-3 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5">
+        <span class="w-9 h-9 rounded-full bg-light-primary text-light-on-primary flex items-center justify-center">
+          <i data-lucide="scissors" class="w-4 h-4" stroke-width="1.75" aria-hidden="true"></i>
+        </span>
+        <div class="flex flex-col">
+          <span data-design-text-token="title-md" class="font-title text-title-md text-light-primary leading-none">PRONTO</span>
+          <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant">بوابة المالك</span>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <span data-design-text-token="label-sm" class="px-2.5 py-1 rounded-full bg-light-secondary-container text-light-primary font-label text-label-sm">OWNER</span>
+        <a href="../pronto-editorial-ar-mobile/ProntoEditorialArMobile.html" aria-label="الموقع العام" class="w-9 h-9 rounded-full bg-light-surface-container border border-light-outline-variant flex items-center justify-center text-light-primary">
+          <i data-lucide="external-link" class="w-4 h-4" stroke-width="1.75" aria-hidden="true"></i>
+        </a>
+      </div>
+    </header>
+
+    <!-- Scrollable Section Tabs -->
+    <div class="bg-light-surface-container-low border-b border-light-outline-variant px-page-margin py-2.5 flex gap-2 overflow-x-auto no-scrollbar">
+      <button type="button" onclick="switchOwnerTab(&#39;overview&#39;, this)" class="owner-tab shrink-0 px-3.5 py-1.5 rounded-full bg-light-primary text-light-on-primary font-label text-label-sm">نظرة عامة</button>
+      <button type="button" onclick="switchOwnerTab(&#39;bookings&#39;, this)" class="owner-tab shrink-0 px-3.5 py-1.5 rounded-full bg-light-surface-container border border-light-outline-variant text-light-on-surface-variant font-label text-label-sm">الحجوزات</button>
+      <button type="button" onclick="switchOwnerTab(&#39;finance&#39;, this)" class="owner-tab shrink-0 px-3.5 py-1.5 rounded-full bg-light-surface-container border border-light-outline-variant text-light-on-surface-variant font-label text-label-sm">الخزينة</button>
+      <button type="button" onclick="switchOwnerTab(&#39;payroll&#39;, this)" class="owner-tab shrink-0 px-3.5 py-1.5 rounded-full bg-light-surface-container border border-light-outline-variant text-light-on-surface-variant font-label text-label-sm">الرواتب</button>
+      <button type="button" onclick="switchOwnerTab(&#39;inventory&#39;, this)" class="owner-tab shrink-0 px-3.5 py-1.5 rounded-full bg-light-surface-container border border-light-outline-variant text-light-on-surface-variant font-label text-label-sm">المخزون</button>
+    </div>
+
+    <main class="flex-1 px-page-margin py-5 flex flex-col gap-5 pb-10">
+
+      <!-- 2x2 KPI Grid -->
+      <section class="grid grid-cols-2 gap-3">
+        <article class="rounded-xl bg-light-surface-container border border-light-outline-variant p-4 flex flex-col gap-1">
+          <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant">الخزينة</span>
+          <span id="m-kpi-cashbox" data-design-text-token="title-md" class="font-title text-title-md text-light-primary tabular-nums">48,650 ج.م</span>
+        </article>
+        <article class="rounded-xl bg-light-surface-container border border-light-outline-variant p-4 flex flex-col gap-1">
+          <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant">إيراد اليوم</span>
+          <span id="m-kpi-revenue" data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface tabular-nums">4,220 ج.م</span>
+        </article>
+        <article class="rounded-xl bg-light-surface-container border border-light-outline-variant p-4 flex flex-col gap-1">
+          <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant">العمولات</span>
+          <span id="m-kpi-commissions" data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface tabular-nums">1,860 ج.م</span>
+        </article>
+        <article class="rounded-xl bg-light-surface-container border border-light-outline-variant p-4 flex flex-col gap-1">
+          <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant">صافي الربح</span>
+          <span id="m-kpi-net" data-design-text-token="title-md" class="font-title text-title-md text-light-primary tabular-nums">1,910 ج.م</span>
+        </article>
+      </section>
+
+      <!-- TAB 1: OVERVIEW -->
+      <section id="tab-overview" class="owner-panel flex flex-col gap-4">
+        <h2 data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface">حجوزات بانتظار الإتمام</h2>
+        <div id="m-pending-list" class="flex flex-col gap-3"></div>
+      </section>
+
+      <!-- TAB 2: BOOKINGS -->
+      <section id="tab-bookings" hidden class="owner-panel flex flex-col gap-3">
+        <h2 data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface">كل حجوزات اليوم</h2>
+        <div id="m-bookings-list" class="flex flex-col gap-3"></div>
+      </section>
+
+      <!-- TAB 3: FINANCE -->
+      <section id="tab-finance" hidden class="owner-panel flex flex-col gap-4">
+        <h2 data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface">السجل المالي الذري</h2>
+        <div id="m-ledger-list" class="flex flex-col gap-3"></div>
+      </section>
+
+      <!-- TAB 4: PAYROLL -->
+      <section id="tab-payroll" hidden class="owner-panel flex flex-col gap-3">
+        <h2 data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface">رواتب وعمولات الحلاقين</h2>
+        <div id="m-payroll-list" class="flex flex-col gap-3"></div>
+      </section>
+
+      <!-- TAB 5: INVENTORY -->
+      <section id="tab-inventory" hidden class="owner-panel flex flex-col gap-3">
+        <h2 data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface">المخزون والاستهلاك</h2>
+        <div id="m-inventory-list" class="flex flex-col gap-3"></div>
+      </section>
+
+    </main>
+  </div>
+
+  <script data-stitch-original-script="4ac83c91fad66877===../../images/barber_tariq.jpg|||08316ce22f394786===../../images/barber_karim.jpg|||4026b1865b9db625===../../images/barber_zaid.jpg">
+    const state = {
+      cashbox: 48650,
+      revenueToday: 4220,
+      expensesToday: 450,
+      bookings: [
+        { id: 'PR-4091', customer: 'أحمد محمود', serviceId: 'hc1', serviceName: 'قصة شعر كلاسيك وتدريج', barberId: 'tariq', barberName: 'طارق المنصور', time: '02:30 م', price: 350, financePosted: false },
+        { id: 'PR-4092', customer: 'كريم عادل', serviceId: 'bd2', serviceName: 'اللحية مع المنشفة الساخنة', barberId: 'karim', barberName: 'كريم الحسن', time: '03:00 م', price: 290, financePosted: false },
+        { id: 'PR-4093', customer: 'عمر طارق', serviceId: 'pk1', serviceName: 'الباقة الملكية الكاملة', barberId: 'zaid', barberName: 'زيد السالم', time: '03:30 م', price: 950, financePosted: false },
+        { id: 'PR-4090', customer: 'يوسف حسن', serviceId: 'hc3', serviceName: 'سكين فيد احترافي', barberId: 'tariq', barberName: 'طارق المنصور', time: '01:15 م', price: 380, financePosted: true }
+      ],
+      barbers: {
+        tariq: { name: 'طارق المنصور', rate: 0.45, baseSalary: 6000, commission: 850, servicesCount: 5, img: 'https://lh3.googleusercontent.com/aida/ALJJyrC__JIcZFPJn3I0JeYpNmK6WQxpHP38Ws5my9MjGnUxCix__7HsHsenuaMAkLo-xeW9Szb7dujT29j9GAmLKHKOdy5-W3upsns7G4Ncriaz-0dmNoLmTqboeAppDc-cJWda5EqSwRR_Cz8EIIfxSt99zcWh4BlMXBttNuhpx3GDycmCKNg6gjfD1QSoABDmsRVo-6vsrRob0DkL6tvKhzmI-WERJTzvA2J1tYfs7tOOs_wAliH3RQ' },
+        karim: { name: 'كريم الحسن', rate: 0.42, baseSalary: 5500, commission: 520, servicesCount: 2, img: 'https://lh3.googleusercontent.com/aida/ALJJyrCtdXLjTXmmhzPp2mTODzSv6uZF1r-ayiRO6KwRSwFbBrl0bUM0vKfHMt0muVywetoO9t9OU6nWeAV-D874oH0ydQBlOlspP-liKiBMLeO-jCK_WrvcPnMZT5nrDz_VEnBdNs-nHxXNrkXluyHcoGMPVv6UbC7-U9TWZ8jAj2_OasoC4rQ5y9gfUGWUYewNY1ImVxpcDJyTmQ0zVlEbiUBkwgevxxPCA7Hw8-UqlMu39sA3j5HI9g' },
+        zaid: { name: 'زيد السالم', rate: 0.45, baseSalary: 6000, commission: 490, servicesCount: 2, img: 'https://lh3.googleusercontent.com/aida/ALJJyrAmNW9T_Ws7DMbX06iSjsnt7saZ0bwwm3206RbEf0RBtOb7CAB0V9IFf4L5H9T9JweTDatpI8kNdLCugbHbFoxWNZEjUY7P4AfXi2wy-X5RZTAjBY1Pukxue3YuyQwRcwCW3t69jhDMmvPrnoNvylUqT8oe2YqQna5UUD7inDEuaGdHH70ETeFekrTVmpX_GMdW6q1cGMgz9bva6Ulbz0TPH0s1ZjFv-824dJSEE-i4IW4tidUg' }
+      },
+      inventory: [
+        { id: 'blade', name: 'شفرات حلاقة يابانية', qty: 42, min: 15, unit: 'قطعة' },
+        { id: 'towel', name: 'فوط ساخنة معطرة', qty: 18, min: 20, unit: 'فوطة' },
+        { id: 'mask', name: 'ماسك الفحم الأسود', qty: 14, min: 10, unit: 'جرعة' },
+        { id: 'oil', name: 'زيت لحية أرجان طبيعي', qty: 24, min: 8, unit: 'استخدام' }
+      ],
+      consumptionRules: {
+        hc1: ['blade', 'towel'],
+        hc3: ['blade', 'towel'],
+        bd2: ['blade', 'oil'],
+        pk1: ['blade', 'towel', 'mask']
+      },
+      ledger: [
+        { id: 'TX-booking_PR-4090', title: 'إتمام #PR-4090 · سكين فيد', amount: 380, note: 'ترحيل ذري · عمولة 171 ج.م' },
+        { id: 'TX-exp_102', title: 'مصروف · ضيافة إسبريسو', amount: -450, note: 'خصم من الخزينة' }
+      ]
+    };
+
+    function completeBooking(id) {
+      const b = state.bookings.find(x => x.id === id);
+      if (!b || b.financePosted) return;
+      b.financePosted = true;
+      state.cashbox += b.price;
+      state.revenueToday += b.price;
+
+      const barber = state.barbers[b.barberId];
+      const comm = Math.round(b.price * barber.rate);
+      barber.commission += comm;
+      barber.servicesCount += 1;
+
+      (state.consumptionRules[b.serviceId] || []).forEach(itemId => {
+        const inv = state.inventory.find(i => i.id === itemId);
+        if (inv && inv.qty > 0) inv.qty -= 1;
+      });
+
+      state.ledger.unshift({
+        id: 'TX-booking_' + b.id,
+        title: 'إتمام #' + b.id + ' · ' + b.serviceName,
+        amount: b.price,
+        note: 'ترحيل ذري · عمولة ' + comm + ' ج.م'
+      });
+      renderAll();
+    }
+
+    function switchOwnerTab(tabName, btn) {
+      document.querySelectorAll('.owner-panel').forEach(p => p.hidden = true);
+      document.getElementById('tab-' + tabName).hidden = false;
+      document.querySelectorAll('.owner-tab').forEach(b => {
+        b.className = 'owner-tab shrink-0 px-3.5 py-1.5 rounded-full bg-light-surface-container border border-light-outline-variant text-light-on-surface-variant font-label text-label-sm';
+      });
+      btn.className = 'owner-tab shrink-0 px-3.5 py-1.5 rounded-full bg-light-primary text-light-on-primary font-label text-label-sm';
+    }
+
+    function renderAll() {
+      const totalComm = Object.values(state.barbers).reduce((s, b) => s + b.commission, 0);
+      const net = state.revenueToday - totalComm - state.expensesToday;
+
+      document.getElementById('m-kpi-cashbox').textContent = state.cashbox.toLocaleString('en-US') + ' ج.م';
+      document.getElementById('m-kpi-revenue').textContent = state.revenueToday.toLocaleString('en-US') + ' ج.م';
+      document.getElementById('m-kpi-commissions').textContent = totalComm.toLocaleString('en-US') + ' ج.م';
+      document.getElementById('m-kpi-net').textContent = net.toLocaleString('en-US') + ' ج.م';
+
+      const cardHtml = b => `
+        <article class="rounded-xl bg-light-surface-container border border-light-outline-variant p-4 flex flex-col gap-3">
+          <div class="flex items-center justify-between">
+            <span class="font-title text-title-md text-light-on-surface">${b.customer}</span>
+            <span class="px-2.5 py-0.5 rounded-full font-label text-label-sm ${b.financePosted ? 'bg-success-container text-on-success-container' : 'bg-light-secondary-container text-light-primary'}">${b.financePosted ? 'مكتمل ومرحل' : 'مؤكد'}</span>
+          </div>
+          <span class="font-body text-body-md text-light-on-surface-variant">${b.serviceName} · ${b.barberName}</span>
+          <div class="flex items-center justify-between pt-2 border-t border-light-outline-variant">
+            <span class="font-mono text-mono-md text-light-primary">${b.price} ج.م · ${b.time}</span>
+            ${b.financePosted ? '<span class="font-label text-label-sm text-light-on-surface-variant">مقفل</span>' : `<button type="button" onclick="completeBooking('${b.id}')" class="px-3.5 py-2 rounded-md bg-light-primary text-light-on-primary font-label text-label-sm">إتمام وترحيل</button>`}
+          </div>
+        </article>
+      `;
+
+      const pending = state.bookings.filter(b => !b.financePosted);
+      document.getElementById('m-pending-list').innerHTML = pending.length ? pending.map(cardHtml).join('') : '<p class="font-body text-body-md text-light-on-surface-variant">تم ترحيل جميع الحجوزات.</p>';
+      document.getElementById('m-bookings-list').innerHTML = state.bookings.map(cardHtml).join('');
+
+      document.getElementById('m-ledger-list').innerHTML = state.ledger.map(tx => `
+        <div class="rounded-xl bg-light-surface-container border border-light-outline-variant p-4 flex items-center justify-between gap-2">
+          <div class="flex flex-col">
+            <span class="font-title text-title-md text-light-on-surface">${tx.title}</span>
+            <span class="font-body text-body-md text-light-on-surface-variant">${tx.note}</span>
+          </div>
+          <span class="font-mono text-mono-md shrink-0 ${tx.amount > 0 ? 'text-light-primary' : 'text-light-error'}">${tx.amount > 0 ? '+' + tx.amount : tx.amount} ج.م</span>
+        </div>
+      `).join('');
+
+      document.getElementById('m-payroll-list').innerHTML = Object.values(state.barbers).map(barber => `
+        <article class="rounded-xl bg-light-surface-container border border-light-outline-variant p-4 flex items-center justify-between gap-3">
+          <div class="flex items-center gap-3">
+            <img src="${barber.img}" alt="${barber.name}" class="w-12 h-12 rounded-full object-cover">
+            <div class="flex flex-col">
+              <span class="font-title text-title-md text-light-on-surface">${barber.name}</span>
+              <span class="font-body text-body-md text-light-on-surface-variant">${barber.servicesCount} خدمات · عمولة ${barber.commission} ج.م</span>
+            </div>
+          </div>
+          <span class="font-mono text-mono-md text-light-primary shrink-0">${(barber.baseSalary + barber.commission).toLocaleString('en-US')} ج.م</span>
+        </article>
+      `).join('');
+
+      document.getElementById('m-inventory-list').innerHTML = state.inventory.map(item => {
+        const low = item.qty <= item.min;
+        return `
+          <div class="rounded-xl bg-light-surface-container border ${low ? 'border-light-error' : 'border-light-outline-variant'} p-4 flex items-center justify-between">
+            <span class="font-title text-title-md text-light-on-surface">${item.name}</span>
+            <span class="px-2.5 py-1 rounded-full font-mono text-mono-md ${low ? 'bg-light-error-container text-light-on-error-container' : 'bg-light-secondary-container text-light-primary'}">${item.qty} ${item.unit}</span>
+          </div>
+        `;
+      }).join('');
+    }
+
+    lucide.createIcons();
+    renderAll();
+  </script>
+
+
+</body></html>
